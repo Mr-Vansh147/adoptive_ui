@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to `adoptive_ui` will be documented in this file.
+
+## 0.0.1
+
+* Initial release of `adoptive_ui`.
+* **Smart Clamping**: Clamped scaling (`0.85x - 1.25x`) for height, width, and font sizes to protect against extreme aspect-ratio distortions.
+* **Responsive Extensions**: Added `.h`, `.w`, `.sp`, `.r`, `.sw`, `.sh`, `.verticalSpace`, and `.horizontalSpace`.
+* **Hardware & Fold Awareness**: Built-in detection for foldable creases, hinges, and cutouts (`HardwareDetector`).
+* **Adaptive Widgets**:
+  * `AdoptiveScaffold`: Edge-safe, notch-safe, and fold-safe Scaffold wrapper.
+  * `AdoptiveSafeArea`: Guarantees minimum edge & hinge padding.
+  * `AdoptiveAppBar`: Edge-safe app bar preventing notch/cutout clipping.
+  * `AdoptiveBox`: Centering & max-width container with optional `allowStretch`.
+  * `AdoptiveTwoPane`: Master-detail layout with automatic fold gutter avoidance.
+* **Context Extensions**: Added `context.responsive<T>()`, `context.isPhone`, `context.isTablet`, `context.hasFold`, and `context.adaptivePadding()`.
+* **Backward Compatibility**: Added `AdoptiveDynamicSize` and `DynamicSize` typedef for zero-effort legacy migration.
