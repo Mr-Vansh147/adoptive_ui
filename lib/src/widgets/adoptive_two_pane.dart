@@ -156,8 +156,8 @@ class _AdoptiveTwoPaneState extends State<AdoptiveTwoPane> {
     Widget primary,
     Widget secondary,
   ) {
-    final effectiveBreakpoint =
-        widget.breakpoint ?? HardwareDetector.compactBreakpoint;
+    final config = AdoptiveScope.configOf(context);
+    final effectiveBreakpoint = widget.breakpoint ?? config.compactBreakpoint;
     final totalWidth = size.width;
     final totalHeight = size.height;
 
@@ -166,7 +166,7 @@ class _AdoptiveTwoPaneState extends State<AdoptiveTwoPane> {
     }
 
     final effectiveDirection = widget.direction ?? Axis.horizontal;
-    final gutter = widget.standardGutterWidth ?? 16.0;
+    final gutter = widget.standardGutterWidth ?? config.defaultGutterWidth;
 
     if (effectiveDirection == Axis.vertical) {
       final hasBoundedHeight = totalHeight.isFinite;

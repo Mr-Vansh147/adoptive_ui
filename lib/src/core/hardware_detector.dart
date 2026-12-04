@@ -198,7 +198,10 @@ class HardwareDetector {
   }
 
   /// Computes horizontal and vertical [AdoptiveSpanProfile] from window [size].
-  static AdoptiveSpanProfile getSpanProfile(Size size) {
+  static AdoptiveSpanProfile getSpanProfile(
+    Size size, {
+    AdoptiveConfig config = const AdoptiveConfig(),
+  }) {
     if (size.isEmpty) {
       return const AdoptiveSpanProfile(
         horizontal: AdoptiveSpanTier.unknown,
@@ -206,10 +209,10 @@ class HardwareDetector {
       );
     }
 
-    final horizontal = size.width < compactBreakpoint
+    final horizontal = size.width < config.compactBreakpoint
         ? AdoptiveSpanTier.narrow
         : AdoptiveSpanTier.wide;
-    final vertical = size.height < compactBreakpoint
+    final vertical = size.height < config.compactBreakpoint
         ? AdoptiveSpanTier.narrow
         : AdoptiveSpanTier.wide;
 
@@ -220,16 +223,19 @@ class HardwareDetector {
   static AdoptiveStripEdge getStripEdge(
     BuildContext context, {
     AdoptiveStripEdge? overrideStripEdge,
+    AdoptiveConfig config = const AdoptiveConfig(),
   }) {
     if (overrideStripEdge != null &&
         overrideStripEdge != AdoptiveStripEdge.none) {
       return overrideStripEdge;
     }
     final viewPadding = MediaQuery.viewPaddingOf(context);
-    if (viewPadding.right >= 60.0 && viewPadding.top < 44.0) {
+    if (viewPadding.right >= config.minStripExtent &&
+        viewPadding.top < config.maxStripTopInset) {
       return AdoptiveStripEdge.trailing;
     }
-    if (viewPadding.left >= 60.0 && viewPadding.top < 44.0) {
+    if (viewPadding.left >= config.minStripExtent &&
+        viewPadding.top < config.maxStripTopInset) {
       return AdoptiveStripEdge.leading;
     }
     return AdoptiveStripEdge.none;
@@ -241,16 +247,17 @@ class HardwareDetector {
     Size? overrideSize,
     List<AdoptiveHardwareZone>? hardwareZones,
     bool detectStrip = true,
+    AdoptiveConfig config = const AdoptiveConfig(),
   }) {
     if (!detectStrip) return null;
 
     final size = overrideSize ?? MediaQuery.sizeOf(context);
     final viewPadding = MediaQuery.viewPaddingOf(context);
-    if (viewPadding.top >= 44.0) return null;
+    if (viewPadding.top >= config.maxStripTopInset) return null;
 
     final AdoptiveStripSide side;
     final Rect rect;
-    if (viewPadding.right >= 60.0) {
+    if (viewPadding.right >= config.minStripExtent) {
       side = AdoptiveStripSide.right;
       rect = Rect.fromLTWH(
         size.width - viewPadding.right,
@@ -258,7 +265,7 @@ class HardwareDetector {
         viewPadding.right,
         size.height,
       );
-    } else if (viewPadding.left >= 60.0) {
+    } else if (viewPadding.left >= config.minStripExtent) {
       side = AdoptiveStripSide.left;
       rect = Rect.fromLTWH(0, 0, viewPadding.left, size.height);
     } else {
@@ -291,12 +298,16 @@ class HardwareDetector {
     );
   }
 
-  /// Resolves [ScreenType] from a logical width and fold state.
-  static ScreenType resolveScreenType(double width, {bool hasFold = false}) {
-    if (width < compactBreakpoint) {
+  /// Resolves [ScreenType] from a logical width, fold state, and [config].
+  static ScreenType resolveScreenType(
+    double width, {
+    bool hasFold = false,
+    AdoptiveConfig config = const AdoptiveConfig(),
+  }) {
+    if (width < config.compactBreakpoint) {
       return ScreenType.compact;
     }
-    if (width < expandedBreakpoint) {
+    if (width < config.mediumBreakpoint) {
       return hasFold ? ScreenType.foldable : ScreenType.medium;
     }
     return hasFold ? ScreenType.foldable : ScreenType.expanded;
@@ -305,6 +316,7 @@ class HardwareDetector {
   /// Builds a complete [AdoptiveMetrics] snapshot from [BuildContext] and optional overrides.
   static AdoptiveMetrics resolveMetrics(
     BuildContext context, {
+    AdoptiveConfig config = const AdoptiveConfig(),
     Size? overrideSize,
     List<DisplayFeature>? overrideFeatures,
     double? overrideSeamAngle,
@@ -339,16 +351,23 @@ class HardwareDetector {
     final stripEdge = getStripEdge(
       context,
       overrideStripEdge: overrideStripEdge,
+      config: config,
     );
     final stripMetrics = getStripMetrics(
       context,
       overrideSize: size,
       hardwareZones: hardwareZones,
+      config: config,
     );
-    final spanProfile = getSpanProfile(size);
-    final screenType = resolveScreenType(size.width, hasFold: hasFold);
+    final spanProfile = getSpanProfile(size, config: config);
+    final screenType = resolveScreenType(
+      size.width,
+      hasFold: hasFold,
+      config: config,
+    );
 
     return AdoptiveMetrics(
+      config: config,
       size: size,
       screenType: screenType,
       spanProfile: spanProfile,

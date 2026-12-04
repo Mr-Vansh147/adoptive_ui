@@ -662,6 +662,61 @@ void main() {
     expect(16.verticalSpace, isA<SizedBox>());
     expect(12.horizontalSpace, isA<SizedBox>());
   });
+
+  testWidgets(
+    'AdoptiveConfig dynamically overrides breakpoints, gridColumns, and AdoptiveContentFrame',
+    (tester) async {
+      const customConfig = AdoptiveConfig(
+        compactBreakpoint: 500,
+        mediumBreakpoint: 700,
+        expandedBreakpoint: 900,
+        maxContentWidth: 480,
+      );
+
+      late bool isTablet;
+      late bool isDesktop;
+      late int cols;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdoptiveScope(
+            config: customConfig,
+            overrideSize: const Size(920, 600),
+            child: Scaffold(
+              body: AdoptiveContentFrame(
+                child: Builder(
+                  builder: (context) {
+                    isTablet = context.isTablet;
+                    isDesktop = context.isDesktop;
+                    cols = context.gridColumns(
+                      compact: 1,
+                      medium: 2,
+                      expanded: 3,
+                      desktop: 5,
+                    );
+                    return const Text('Framed');
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(isTablet, isTrue);
+      expect(isDesktop, isTrue);
+      expect(cols, 5);
+      final box = tester.widget<ConstrainedBox>(
+        find
+            .descendant(
+              of: find.byType(AdoptiveContentFrame),
+              matching: find.byType(ConstrainedBox),
+            )
+            .first,
+      );
+      expect(box.constraints.maxWidth, 480.0);
+    },
+  );
 }
 
 Widget _buildFoldFlag(BuildContext context, AdoptiveMetrics metrics) {
