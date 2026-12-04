@@ -4,11 +4,13 @@ All notable changes to `adoptive_ui` will be documented in this file.
 
 ## 0.0.5
 
+* Upgraded `AdoptiveUiPlugin` on iOS with guarded iOS 27.1+ `UIHingeInteraction`, `reservedRegions`, and `verticalBarEdge` streaming plus host-view attach retries.
+* Added `AdoptiveNativeState` posture gating in `AdoptiveScope`: fold divisions are published to `MediaQueryData.displayFeatures` only when `partiallyOpen` (or an active unknown division), keeping dialogs centered on flat or closed displays.
 * Added `CustomMultiChildLayout`-based `AdoptiveScaffold` with `navigationBuilder`, `AdoptiveNavigationPlacement`, RTL strip flipping, cutout clearances, and keyboard height reclamation.
-* Added `AdoptiveDialogRole` (`content`, `controls`) and `AdoptiveTargetPane.resolveAnchorPoint` for corner-anchored `showDialog`/`showModalBottomSheet` routes.
-* Added per-pane `MediaQuery` scoping and `unfoldedBuilder` to `AdoptiveTwoPane`.
+* Added window-origin tracking, RTL pane flipping, per-pane `MediaQuery` scoping, and `unfoldedBuilder` to `AdoptiveTwoPane`.
+* Added `AdoptiveDialogRole` (`content`, `controls`) and `AdoptiveTargetPane.resolveAnchorPoint` for fold-aware `showDialog`/`showModalBottomSheet` routes, and removed the wide flat-screen split fallback in `AdoptivePaneOverlay`.
 * Added Split View edge-fold filtering and landscape camera-cutout filtering in `HardwareDetector`.
-* Added `AdoptiveDebugTools` and `AdoptiveGeometryOverlay` for pose simulation and visual geometry inspection.
+* Removed legacy scaling/sizing and compatibility shims (`AdoptiveScaler`, `AdoptiveConfig`, `AdoptiveDynamicSize`, `AdoptiveNum`, `AdoptiveBox`, `AdoptiveAppBar`, `AdoptiveDebugTools`) to keep the API focused on foldable and adaptive layouts.
 
 ## 0.0.4
 
