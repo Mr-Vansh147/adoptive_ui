@@ -2,6 +2,10 @@
 
 All notable changes to `adoptive_ui` will be documented in this file.
 
+## 0.0.8
+
+* Maintenance release bump for `adoptive_ui`.
+
 ## 0.0.7
 
 * Restored `AdoptiveScaler` and `AdoptiveNum` (`.h`, `.w`, `.sp`, `.r`, `.sw`, `.sh`, `.verticalSpace`, `.horizontalSpace`) with zero-config clamped defaults (`0.85x – 1.25x`) alongside the foldable and iPhone Duo APIs.

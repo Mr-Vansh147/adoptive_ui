@@ -16,7 +16,7 @@ Or add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  adoptive_ui: ^0.0.7
+  adoptive_ui: ^0.0.8
 ```
 
 ### 2. Platform notes

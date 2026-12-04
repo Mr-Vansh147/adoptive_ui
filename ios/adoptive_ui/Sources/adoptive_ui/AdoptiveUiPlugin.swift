@@ -92,12 +92,12 @@ public final class AdoptiveUiPlugin: NSObject, FlutterPlugin, FlutterStreamHandl
 
       #if compiler(>=6.4)
       if #available(iOS 27.1, *) {
-        let interaction = UIHingeInteraction(delegate: self)
+        let interaction = UIHingeInteraction { [weak self] _, update in
+          self?.updateHinge(update.hinge)
+          self?.emitIfChanged(force: false)
+        }
         rootView.addInteraction(interaction)
         self.hingeInteractionStorage = interaction
-        if let hinge = interaction.hinge {
-          self.updateHinge(hinge)
-        }
       }
       #endif
 
@@ -166,28 +166,25 @@ public final class AdoptiveUiPlugin: NSObject, FlutterPlugin, FlutterStreamHandl
         verticalBarEdge = "unspecified"
       }
 
-      for region in view.reservedRegions {
-        let rect = region.rect
-        if rect.isEmpty { continue }
-        let kind: String
-        switch region.kind {
-        case .division:
-          kind = "division"
-        case .occlusion:
-          kind = "occlusion"
-        @unknown default:
-          continue
+      let kinds: [(UIView.ReservedRegion.Kind, String)] = [
+        (.occlusion, "occlusion"),
+        (.division, "division"),
+      ]
+      for (kind, kindName) in kinds {
+        for region in view.reservedRegions(kind: kind, options: .includeInactive) {
+          let rect = region.frame
+          if rect.isEmpty { continue }
+          regions.append([
+            "kind": kindName,
+            "rect": [
+              Double(rect.minX),
+              Double(rect.minY),
+              Double(rect.maxX),
+              Double(rect.maxY),
+            ],
+            "active": region.isActive,
+          ])
         }
-        regions.append([
-          "kind": kind,
-          "rect": [
-            Double(rect.minX),
-            Double(rect.minY),
-            Double(rect.maxX),
-            Double(rect.maxY),
-          ],
-          "active": region.isActive,
-        ])
       }
 
       if let angle = currentHingeAngle {
@@ -212,16 +209,13 @@ public final class AdoptiveUiPlugin: NSObject, FlutterPlugin, FlutterStreamHandl
 
 #if compiler(>=6.4)
 @available(iOS 27.1, *)
-extension AdoptiveUiPlugin: UIHingeInteractionDelegate {
-  public func hingeInteraction(
-    _ interaction: UIHingeInteraction,
-    didUpdate hinge: UIHinge
-  ) {
-    updateHinge(hinge)
-    emitIfChanged(force: false)
-  }
-
-  private func updateHinge(_ hinge: UIHinge) {
+extension AdoptiveUiPlugin {
+  private func updateHinge(_ hinge: UIHinge?) {
+    guard let hinge else {
+      currentHingeStatus = "unknown"
+      currentHingeAngle = nil
+      return
+    }
     switch hinge.status {
     case .closed:
       currentHingeStatus = "closed"
