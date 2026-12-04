@@ -5,7 +5,7 @@ All notable changes to `adoptive_ui` will be documented in this file.
 ## 0.0.4
 
 * Added Swift Package Manager (`Package.swift`) support for iOS.
-* Declared all 6 Flutter platforms (`android`, `ios`, `linux`, `macos`, `web`, `windows`) for 20/20 platform support.
+* Declared all 6 Flutter platforms (`android`, `ios`, `linux`, `macos`, `web`, `windows`) for platform support.
 
 ## 0.0.3
 
@@ -15,7 +15,7 @@ All notable changes to `adoptive_ui` will be documented in this file.
 
 ## 0.0.2
 
-* Switched core, extension, and layout-only widgets to `package:flutter/widgets.dart` and resolved Flutter 3.47+ `material.dart` deprecation lints for 160/160 pub.dev static analysis.
+* Switched core, extension, and layout-only widgets to `package:flutter/widgets.dart` and resolved Flutter 3.47+ `material.dart` deprecation lints for pub.dev static analysis.
 
 ## 0.0.1
 
