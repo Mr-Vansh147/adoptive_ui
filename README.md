@@ -1,26 +1,36 @@
 # adoptive_ui
 
-Adaptive Flutter layouts, iPhone Duo native bridge, and foldable/dual-display support for phones, tablets, desktops, and foldables.
-
----
-
-## Highlights
-
-- **iOS Native Bridge & Android `DisplayFeature` Support**: `AdoptiveScope` bridges iPhone Duo hinge state, reserved regions, and vertical bar edge into Flutter's `MediaQuery` and caches `AdoptiveMetrics` via `InheritedModel` so widgets only rebuild for the `AdoptiveAspect`s they read.
-- **Posture-Accurate Fold Geometry**: Only emits an active fold division when the hinge is `partiallyOpen` (or an active unknown division), keeping dialogs centered on flat or closed screens.
-- **Side-Strip & State-Preserving Scaffold**: `AdoptiveScaffold` moves navigation cleanly into the Duo side strip or side rail while preserving `body` state, cutout clearances, RTL directionality, and keyboard height reclamation.
-- **Window-Origin Split View**: `AdoptiveTwoPane` tracks its window origin across scrolls and route transitions, splits across vertical/horizontal hinges, and isolates `MediaQuery` padding, `viewInsets`, and `displayFeatures` per pane.
-- **Fold-Aware Dialogs & Overlays**: `AdoptiveDialogRole`, `AdoptiveTargetPane`, `AdoptivePaneOverlay`, and `showAdoptivePaneDialog` keep modals and overlays inside a single unobstructed pane.
+Build adaptive Flutter layouts for phones, tablets, desktops, Android foldables, and iPhone Duo — with a native iOS hinge/region bridge, side-strip navigation, split-pane state preservation, and fold-aware dialogs.
 
 ---
 
 ## Installation
 
+### 1. Add the package
+
 ```bash
 flutter pub add adoptive_ui
 ```
 
-Wrap your root widget in `AdoptiveScope`:
+Or add it to your `pubspec.yaml`:
+
+```yaml
+dependencies:
+  adoptive_ui: ^0.0.6
+```
+
+### 2. Platform notes
+
+- **Android / Web / Desktop**: Works automatically out of the box using Flutter's `DisplayFeature` and `MediaQuery` APIs.
+- **iOS (iPhone Duo)**: Includes an iOS Swift bridge (`AdoptiveUiPlugin`, supporting both CocoaPods and Swift Package Manager). On iOS 27.1+, it streams `UIHingeInteraction`, `reservedRegions`, and `verticalBarEdge`; on older iOS SDKs/devices, it compiles and runs safely with no extra setup.
+
+---
+
+## Implementation
+
+### Step 1: Wrap your app in `AdoptiveScope`
+
+Place `AdoptiveScope` at the root of your app so routes, overlays, and dialogs share the same fold metrics and `MediaQueryData.displayFeatures`:
 
 ```dart
 import 'package:adoptive_ui/adoptive_ui.dart';
@@ -31,22 +41,11 @@ void main() {
 }
 ```
 
----
+### Step 2: Adaptive navigation (`AdoptiveScaffold`)
 
-## Usage
+`AdoptiveScaffold` moves navigation from the bottom edge into the side strip or side rail when space or a side strip is available, while keeping `body` state (scroll offsets, text fields, controllers) intact across every pose:
 
-### Side-Strip & Adaptive Navigation (`AdoptiveScaffold`)
-
-```dart
-AdoptiveScaffold(
-  navigationBuilder: (context, placement) => MyNavBar(
-    axis: placement.axis, // Axis.horizontal at bottom, Axis.vertical in strip
-  ),
-  body: const FeedPage(),
-);
-```
-
-Or use Material 3 `navigationDestinations`:
+**Option A — Material 3 `navigationDestinations`:**
 
 ```dart
 AdoptiveScaffold(
@@ -56,11 +55,24 @@ AdoptiveScaffold(
     NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
     NavigationDestination(icon: Icon(Icons.settings), label: 'Settings'),
   ],
-  body: const FeedPage(),
+  body: const HomeFeed(),
 );
 ```
 
-### Split Layouts (`AdoptiveTwoPane`)
+**Option B — Custom `navigationBuilder` (bring your own nav widget):**
+
+```dart
+AdoptiveScaffold(
+  navigationBuilder: (context, placement) => MyNavBar(
+    axis: placement.axis, // Axis.horizontal at bottom, Axis.vertical in strip
+  ),
+  body: const HomeFeed(),
+);
+```
+
+### Step 3: Split-pane layout (`AdoptiveTwoPane`)
+
+`AdoptiveTwoPane` splits `primary` and `secondary` across vertical or horizontal hinges (even inside an `AppBar` body, `Scrollable`, or `PageView`), preserves state in both panes, and automatically falls back to phone/tablet breakpoints when no fold crosses it:
 
 ```dart
 AdoptiveTwoPane(
@@ -69,17 +81,34 @@ AdoptiveTwoPane(
 );
 ```
 
-### Fold-Aware Dialogs & Overlays
+Want a custom layout when unfolded? Pass `unfoldedBuilder`:
 
 ```dart
-// Using Flutter's showDialog with AdoptiveDialogRole
+AdoptiveTwoPane(
+  primary: const ListPane(),
+  secondary: const DetailPane(),
+  unfoldedBuilder: (context, primary, secondary) => Row(
+    children: [
+      SizedBox(width: 320, child: primary),
+      Expanded(child: secondary),
+    ],
+  ),
+);
+```
+
+### Step 4: Fold-aware dialogs & overlays
+
+Keep dialogs inside one half when a device is partially open (and centered when flat or closed):
+
+```dart
+// With Flutter's showDialog / showModalBottomSheet:
 showDialog<void>(
   context: context,
   anchorPoint: AdoptiveDialogRole.content.resolvePoint(context),
   builder: (context) => const AlertDialog(title: Text('Confirm')),
 );
 
-// Or using showAdoptivePaneDialog / AdoptivePaneOverlay
+// Or with the built-in helper:
 showAdoptivePaneDialog<void>(
   context: context,
   pane: AdoptiveTargetPane.auto,
@@ -87,15 +116,34 @@ showAdoptivePaneDialog<void>(
 );
 ```
 
-### Context Helpers & Aspect-Filtered Builder
+### Step 5: Safe area & keyboard isolation
 
 ```dart
+AdoptiveSafeArea(
+  child: const MainContent(), // Consumes applied padding to prevent double insets
+);
+
+AdoptiveKeyboardGuard(
+  pane: AdoptiveInsetPane.leading, // Keeps upper pane unobstructed on horizontal folds
+  child: const TopPane(),
+);
+```
+
+### Step 6: Context helpers & selective rebuilds
+
+```dart
+// Responsive value selector
+final columns = context.responsive<int>(compact: 1, medium: 2, expanded: 3);
+
+// Granular checks
+context.isPhone;
 context.isTablet;
 context.hasFold;
-context.foldAxis;     // AdoptiveFoldAxis.none / vertical / horizontal
-context.foldPosture;  // AdoptivePosture.open / halfOpen / closed / unknown
-context.stripEdge;    // AdoptiveStripEdge.none / leading / trailing
+context.foldAxis;    // AdoptiveFoldAxis.none / vertical / horizontal
+context.foldPosture; // AdoptivePosture.open / halfOpen / closed / unknown
+context.stripEdge;   // AdoptiveStripEdge.none / leading / trailing
 
+// Rebuild only when specific AdoptiveAspects change
 AdoptiveMetricsBuilder(
   aspects: const {AdoptiveAspect.fold, AdoptiveAspect.posture},
   builder: (context, metrics) =>
