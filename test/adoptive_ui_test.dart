@@ -645,6 +645,23 @@ void main() {
       expect(seenFeatures, contains(hinge));
     },
   );
+
+  testWidgets('AdoptiveScaler and num extensions clamp dimensions safely', (
+    tester,
+  ) async {
+    AdoptiveScaler.init(
+      design: const Size(428, 926),
+      defaultMinHeightScale: 0.85,
+      defaultMaxHeightScale: 1.25,
+    );
+
+    expect(100.h, inInclusiveRange(85.0, 125.0));
+    expect(100.w, inInclusiveRange(85.0, 125.0));
+    expect(16.sp, inInclusiveRange(13.6, 19.2));
+    expect(8.r, inInclusiveRange(6.8, 9.6));
+    expect(16.verticalSpace, isA<SizedBox>());
+    expect(12.horizontalSpace, isA<SizedBox>());
+  });
 }
 
 Widget _buildFoldFlag(BuildContext context, AdoptiveMetrics metrics) {

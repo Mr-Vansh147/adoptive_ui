@@ -16,7 +16,7 @@ Or add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  adoptive_ui: ^0.0.6
+  adoptive_ui: ^0.0.7
 ```
 
 ### 2. Platform notes
@@ -149,4 +149,16 @@ AdoptiveMetricsBuilder(
   builder: (context, metrics) =>
       metrics.isHalfOpen ? const TabletopView() : const NormalView(),
 );
+```
+
+### Step 7: Clamped responsive sizing (`.h`, `.w`, `.sp`, `.r`)
+
+Works out of the box with built-in defaults (`Size(428, 926)`, `0.85x – 1.25x` clamps), or customize optionally via `AdoptiveScaler.init(...)`:
+
+```dart
+Text('Title', style: TextStyle(fontSize: 18.sp));
+16.verticalSpace;   // SizedBox(height: 16.h)
+12.horizontalSpace; // SizedBox(width: 12.w)
+Container(width: 120.w, height: 50.h);
+Container(width: 50.sw, height: 25.sh); // 50% width, 25% height
 ```

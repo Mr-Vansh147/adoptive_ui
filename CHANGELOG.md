@@ -2,6 +2,10 @@
 
 All notable changes to `adoptive_ui` will be documented in this file.
 
+## 0.0.7
+
+* Restored `AdoptiveScaler` and `AdoptiveNum` (`.h`, `.w`, `.sp`, `.r`, `.sw`, `.sh`, `.verticalSpace`, `.horizontalSpace`) with zero-config clamped defaults (`0.85x – 1.25x`) alongside the foldable and iPhone Duo APIs.
+
 ## 0.0.6
 
 * Upgraded `AdoptiveUiPlugin` on iOS with guarded iOS 27.1+ `UIHingeInteraction`, `reservedRegions`, and `verticalBarEdge` streaming plus host-view attach retries.
