@@ -234,6 +234,9 @@ class AdoptiveNativeState {
 class AdoptiveScope extends StatefulWidget {
   final Widget child;
 
+  /// Developer-customizable breakpoints, paddings, and strip thresholds.
+  final AdoptiveConfig config;
+
   /// Optional controller for live seam-angle streams or fold simulation.
   final AdoptiveLayoutController? controller;
 
@@ -252,12 +255,20 @@ class AdoptiveScope extends StatefulWidget {
   const AdoptiveScope({
     super.key,
     required this.child,
+    this.config = const AdoptiveConfig(),
     this.controller,
     this.overrideSize,
     this.overrideDisplayFeatures,
     this.overridePosture,
     this.overrideSeamAngle,
   });
+
+  /// Returns the active [AdoptiveConfig] from the nearest [AdoptiveScope],
+  /// or `const AdoptiveConfig()` if none is present.
+  static AdoptiveConfig configOf(BuildContext context) {
+    return maybeOf(context, aspect: AdoptiveAspect.screenType)?.config ??
+        const AdoptiveConfig();
+  }
 
   /// Subscribes to [AdoptiveScope] for the given [aspect] (or all aspects if null).
   static AdoptiveMetrics of(BuildContext context, {AdoptiveAspect? aspect}) {
@@ -375,6 +386,7 @@ class _AdoptiveScopeState extends State<AdoptiveScope> {
 
     final metrics = HardwareDetector.resolveMetrics(
       context,
+      config: widget.config,
       overrideSize: widget.overrideSize,
       overrideFeatures: mergedFeatures,
       overrideSeamAngle:
@@ -414,7 +426,8 @@ class _AdoptiveInheritedModel extends InheritedModel<AdoptiveAspect> {
       return true;
     }
     if (dependencies.contains(AdoptiveAspect.screenType) &&
-        metrics.screenType != old.screenType) {
+        (metrics.screenType != old.screenType ||
+            metrics.config != old.config)) {
       return true;
     }
     if (dependencies.contains(AdoptiveAspect.spanProfile) &&
