@@ -2,6 +2,10 @@
 
 All notable changes to `adoptive_ui` will be documented in this file.
 
+## 0.0.2
+
+* Switched core, extension, and layout-only widgets to `package:flutter/widgets.dart` and resolved Flutter 3.47+ `material.dart` deprecation lints for 160/160 pub.dev static analysis.
+
 ## 0.0.1
 
 * Initial release of `adoptive_ui`.
