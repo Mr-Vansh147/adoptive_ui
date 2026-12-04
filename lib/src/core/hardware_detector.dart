@@ -14,6 +14,7 @@ class HardwareDetector {
 
   /// Default width threshold separating medium and expanded screens.
   static const double expandedBreakpoint = 840.0;
+
   /// Returns `true` if [bounds] splits [size] into two non-empty panes rather
   /// than sitting flush against a Split View or window edge.
   static bool _splitsWindow(Rect bounds, Size size) {

@@ -382,9 +382,7 @@ class _AdoptiveScopeState extends State<AdoptiveScope> {
           controller?.seamAngle ??
           _nativeState.seamAngle,
       overridePosture:
-          widget.overridePosture ??
-          controller?.posture ??
-          _nativeState.posture,
+          widget.overridePosture ?? controller?.posture ?? _nativeState.posture,
       overrideStripEdge: _nativeState.stripEdge,
     );
 

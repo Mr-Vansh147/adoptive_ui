@@ -43,7 +43,9 @@ class _StudentTrackingDetailViewState extends State<StudentTrackingDetailView> {
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => Scaffold(
-            appBar: AppBar(title: Text('Student #${selectedStudentIndex + 101}')),
+            appBar: AppBar(
+              title: Text('Student #${selectedStudentIndex + 101}'),
+            ),
             body: SafeArea(
               child: StudentDetailPane(studentIndex: selectedStudentIndex),
             ),
@@ -58,7 +60,8 @@ class _StudentTrackingDetailViewState extends State<StudentTrackingDetailView> {
     return AdoptiveScaffold(
       wrapWithSafeArea: false,
       selectedIndex: selectedTabIndex,
-      onDestinationSelected: (index) => setState(() => selectedTabIndex = index),
+      onDestinationSelected: (index) =>
+          setState(() => selectedTabIndex = index),
       navigationDestinations: const [
         NavigationDestination(icon: Icon(Icons.people), label: 'Students'),
         NavigationDestination(icon: Icon(Icons.analytics), label: 'Summary'),
@@ -129,9 +132,8 @@ class StudentListPane extends StatelessWidget {
         return Card(
           elevation: isSelected ? 3 : 1,
           color: isSelected
-              ? Theme.of(
-                  context,
-                ).colorScheme.primaryContainer.withValues(alpha: 0.5)
+              ? Theme.of(context).colorScheme.primaryContainer
+                    .withValues(alpha: 0.5)
               : null,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),

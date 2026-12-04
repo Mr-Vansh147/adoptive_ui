@@ -18,8 +18,11 @@ enum AdoptivePaneMode {
 
 /// Optional custom layout builder used by [AdoptiveTwoPane] when no physical
 /// fold seam is active.
-typedef AdoptiveUnfoldedPaneBuilder =
-    Widget Function(BuildContext context, Widget primary, Widget secondary);
+typedef AdoptiveUnfoldedPaneBuilder = Widget Function(
+  BuildContext context,
+  Widget primary,
+  Widget secondary,
+);
 
 /// Master-detail and dual-screen split layout that adapts to compact phones,
 /// tablets, vertical book-style hinges, and horizontal tabletop/laptop hinges.
@@ -171,7 +174,11 @@ class _AdoptiveTwoPaneState extends State<AdoptiveTwoPane> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
-          children: [primary, SizedBox(height: gutter), secondary],
+          children: [
+            primary,
+            SizedBox(height: gutter),
+            secondary,
+          ],
         );
       }
       final primaryHeight =
@@ -204,9 +211,7 @@ class _AdoptiveTwoPaneState extends State<AdoptiveTwoPane> {
     required Offset origin,
     required Size size,
   }) {
-    if (hinge == null ||
-        foldAxis == AdoptiveFoldAxis.none ||
-        !size.isFinite) {
+    if (hinge == null || foldAxis == AdoptiveFoldAxis.none || !size.isFinite) {
       return null;
     }
 
@@ -374,7 +379,12 @@ class _SplitPanes extends StatelessWidget {
 
     return Stack(
       children: [
-        _buildPane(mediaQuery, pane: primaryRect, bounds: bounds, child: primary),
+        _buildPane(
+          mediaQuery,
+          pane: primaryRect,
+          bounds: bounds,
+          child: primary,
+        ),
         _buildPane(
           mediaQuery,
           pane: secondaryRect,

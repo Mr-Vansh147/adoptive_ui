@@ -126,84 +126,78 @@ void main() {
         ),
       );
 
-      expect(
-        find.text('vertical|halfOpen|390.0|410.0|2|wide'),
-        findsOneWidget,
-      );
+      expect(find.text('vertical|halfOpen|390.0|410.0|2|wide'), findsOneWidget);
     },
   );
 
-  test(
-    'AdoptiveNativeState emits fold division only when partiallyOpen (or active unknown)',
-    () {
-      final halfOpen = AdoptiveNativeState.fromMessage({
-        'hinge': {'status': 'partiallyOpen', 'angle': 110.0},
-        'verticalBarEdge': 'trailing',
-        'regions': [
-          {
-            'kind': 'division',
-            'rect': [390.0, 0.0, 410.0, 840.0],
-            'active': false,
-          },
-          {
-            'kind': 'occlusion',
-            'rect': [740.0, 20.0, 780.0, 60.0],
-            'active': true,
-          },
-        ],
-      });
-      expect(halfOpen.isHalfOpen, isTrue);
-      expect(halfOpen.stripEdge, AdoptiveStripEdge.trailing);
-      expect(
-        halfOpen.toDisplayFeatures().any(
-          (f) => f.type == DisplayFeatureType.fold,
-        ),
-        isTrue,
-      );
+  test('AdoptiveNativeState emits fold division only when partiallyOpen (or active unknown)', () {
+    final halfOpen = AdoptiveNativeState.fromMessage({
+      'hinge': {'status': 'partiallyOpen', 'angle': 110.0},
+      'verticalBarEdge': 'trailing',
+      'regions': [
+        {
+          'kind': 'division',
+          'rect': [390.0, 0.0, 410.0, 840.0],
+          'active': false,
+        },
+        {
+          'kind': 'occlusion',
+          'rect': [740.0, 20.0, 780.0, 60.0],
+          'active': true,
+        },
+      ],
+    });
+    expect(halfOpen.isHalfOpen, isTrue);
+    expect(halfOpen.stripEdge, AdoptiveStripEdge.trailing);
+    expect(
+      halfOpen.toDisplayFeatures().any(
+        (f) => f.type == DisplayFeatureType.fold,
+      ),
+      isTrue,
+    );
 
-      final flat = AdoptiveNativeState.fromMessage({
-        'hinge': {'status': 'fullyOpen', 'angle': 180.0},
-        'verticalBarEdge': 'trailing',
-        'regions': [
-          {
-            'kind': 'division',
-            'rect': [390.0, 0.0, 410.0, 840.0],
-            'active': true,
-          },
-          {
-            'kind': 'occlusion',
-            'rect': [740.0, 20.0, 780.0, 60.0],
-            'active': true,
-          },
-        ],
-      });
-      expect(flat.isHalfOpen, isFalse);
-      expect(
-        flat.toDisplayFeatures().any((f) => f.type == DisplayFeatureType.fold),
-        isFalse,
-      );
-      expect(
-        flat.toDisplayFeatures().where(
-          (f) => f.type == DisplayFeatureType.cutout,
-        ),
-        hasLength(1),
-      );
+    final flat = AdoptiveNativeState.fromMessage({
+      'hinge': {'status': 'fullyOpen', 'angle': 180.0},
+      'verticalBarEdge': 'trailing',
+      'regions': [
+        {
+          'kind': 'division',
+          'rect': [390.0, 0.0, 410.0, 840.0],
+          'active': true,
+        },
+        {
+          'kind': 'occlusion',
+          'rect': [740.0, 20.0, 780.0, 60.0],
+          'active': true,
+        },
+      ],
+    });
+    expect(flat.isHalfOpen, isFalse);
+    expect(
+      flat.toDisplayFeatures().any((f) => f.type == DisplayFeatureType.fold),
+      isFalse,
+    );
+    expect(
+      flat.toDisplayFeatures().where(
+        (f) => f.type == DisplayFeatureType.cutout,
+      ),
+      hasLength(1),
+    );
 
-      final closed = AdoptiveNativeState.fromMessage({
-        'hinge': {'status': 'closed', 'angle': 0.0},
-        'verticalBarEdge': 'unspecified',
-        'regions': [
-          {
-            'kind': 'division',
-            'rect': [390.0, 0.0, 410.0, 840.0],
-            'active': true,
-          },
-        ],
-      });
-      expect(closed.isHalfOpen, isFalse);
-      expect(closed.toDisplayFeatures(), isEmpty);
-    },
-  );
+    final closed = AdoptiveNativeState.fromMessage({
+      'hinge': {'status': 'closed', 'angle': 0.0},
+      'verticalBarEdge': 'unspecified',
+      'regions': [
+        {
+          'kind': 'division',
+          'rect': [390.0, 0.0, 410.0, 840.0],
+          'active': true,
+        },
+      ],
+    });
+    expect(closed.isHalfOpen, isFalse);
+    expect(closed.toDisplayFeatures(), isEmpty);
+  });
 
   testWidgets(
     'AdoptiveScaffold shifts navigation and preserves body state across fold transitions',
@@ -222,7 +216,10 @@ void main() {
                 overrideSize: size,
                 child: AdoptiveScaffold(
                   navigationDestinations: const [
-                    NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
+                    NavigationDestination(
+                      icon: Icon(Icons.home),
+                      label: 'Home',
+                    ),
                     NavigationDestination(
                       icon: Icon(Icons.settings),
                       label: 'Settings',
