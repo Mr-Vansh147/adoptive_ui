@@ -205,8 +205,9 @@ class _AdoptiveScaffoldState extends State<AdoptiveScaffold> {
     final destinations = widget.navigationDestinations;
     if (destinations == null || destinations.length < 2) return null;
 
+    final config = AdoptiveScope.configOf(context);
     final extendedThreshold =
-        widget.extendedRailBreakpoint ?? HardwareDetector.expandedBreakpoint;
+        widget.extendedRailBreakpoint ?? config.mediumBreakpoint;
     final extended =
         width >= extendedThreshold && (stripWidth == null || stripWidth >= 200);
 
@@ -250,8 +251,9 @@ class _AdoptiveScaffoldState extends State<AdoptiveScaffold> {
       ) => AdoptiveStripSide.right,
     };
 
+    final config = AdoptiveScope.configOf(context);
     final effectiveRailBreakpoint =
-        widget.railBreakpoint ?? HardwareDetector.compactBreakpoint;
+        widget.railBreakpoint ?? config.compactBreakpoint;
     final effectiveSize =
         AdoptiveScope.maybeOf(context, aspect: AdoptiveAspect.size)?.size ??
         mediaQuery.size;

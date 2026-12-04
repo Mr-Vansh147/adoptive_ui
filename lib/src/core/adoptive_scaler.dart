@@ -3,8 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 /// Clamped responsive scaler with built-in defaults (`Size(428, 926)`,
-/// `0.85x – 1.25x` bounds) so `.h`, `.w`, `.sp`, and `.r` work out of the box
-/// on phones, tablets, and foldables without requiring an `init` call.
+/// `0.85x – 1.25x` bounds) and orientation-independent `shortestSide` scaling
+/// so `.h`, `.w`, `.sp`, and `.r` stay consistent in portrait and landscape
+/// without requiring an `init` call.
 class AdoptiveScaler {
   static Size designSize = const Size(428, 926);
 
@@ -17,7 +18,13 @@ class AdoptiveScaler {
   static double minFontScale = 0.85;
   static double maxFontScale = 1.20;
 
-  /// Optional initializer to customize the baseline design size and scale clamps.
+  /// When `true` (default), [scaleHeight] and [scaleWidth] derive the scale
+  /// factor from `shortestSide` so rotating a phone to landscape does not
+  /// shrink vertical spacing or typography.
+  static bool orientationIndependent = true;
+
+  /// Optional initializer to customize the baseline design size, scale clamps,
+  /// and scaling mode globally.
   static void init({
     Size design = const Size(428, 926),
     double defaultMinHeightScale = 0.85,
@@ -26,6 +33,7 @@ class AdoptiveScaler {
     double defaultMaxWidthScale = 1.25,
     double defaultMinFontScale = 0.85,
     double defaultMaxFontScale = 1.20,
+    bool orientationIndependentScaling = true,
   }) {
     designSize = design;
     minHeightScale = defaultMinHeightScale;
@@ -34,6 +42,7 @@ class AdoptiveScaler {
     maxWidthScale = defaultMaxWidthScale;
     minFontScale = defaultMinFontScale;
     maxFontScale = defaultMaxFontScale;
+    orientationIndependent = orientationIndependentScaling;
   }
 
   static Size _getScreenSize(BuildContext? context) {
@@ -49,17 +58,26 @@ class AdoptiveScaler {
     return designSize;
   }
 
+  static double _shortestSideFactor(Size screenSize) {
+    final designShortest = math.min(designSize.width, designSize.height);
+    if (designShortest <= 0) return 1.0;
+    return screenSize.shortestSide / designShortest;
+  }
+
   /// Clamped responsive height for [value].
   static double scaleHeight(
     BuildContext? context,
     double value, {
     double? minScale,
     double? maxScale,
+    bool? useShortestSide,
   }) {
     final effectiveMin = minScale ?? minHeightScale;
     final effectiveMax = maxScale ?? maxHeightScale;
     final screenSize = _getScreenSize(context);
-    final rawFactor = screenSize.height / designSize.height;
+    final rawFactor = (useShortestSide ?? orientationIndependent)
+        ? _shortestSideFactor(screenSize)
+        : screenSize.height / designSize.height;
     return value * rawFactor.clamp(effectiveMin, effectiveMax);
   }
 
@@ -69,11 +87,14 @@ class AdoptiveScaler {
     double value, {
     double? minScale,
     double? maxScale,
+    bool? useShortestSide,
   }) {
     final effectiveMin = minScale ?? minWidthScale;
     final effectiveMax = maxScale ?? maxWidthScale;
     final screenSize = _getScreenSize(context);
-    final rawFactor = screenSize.width / designSize.width;
+    final rawFactor = (useShortestSide ?? orientationIndependent)
+        ? _shortestSideFactor(screenSize)
+        : screenSize.width / designSize.width;
     return value * rawFactor.clamp(effectiveMin, effectiveMax);
   }
 
@@ -87,11 +108,8 @@ class AdoptiveScaler {
     final effectiveMin = minScale ?? minFontScale;
     final effectiveMax = maxScale ?? maxFontScale;
     final screenSize = _getScreenSize(context);
-    final shortest = math.min(screenSize.width, screenSize.height);
-    final factor = (shortest / designSize.width).clamp(
-      effectiveMin,
-      effectiveMax,
-    );
+    final factor = _shortestSideFactor(screenSize)
+        .clamp(effectiveMin, effectiveMax);
     return fontSize * factor;
   }
 
