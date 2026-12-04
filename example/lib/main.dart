@@ -35,7 +35,8 @@ class StudentTrackingDetailView extends StatefulWidget {
   const StudentTrackingDetailView({super.key});
 
   @override
-  State<StudentTrackingDetailView> createState() => _StudentTrackingDetailViewState();
+  State<StudentTrackingDetailView> createState() =>
+      _StudentTrackingDetailViewState();
 }
 
 class _StudentTrackingDetailViewState extends State<StudentTrackingDetailView> {
@@ -51,7 +52,10 @@ class _StudentTrackingDetailViewState extends State<StudentTrackingDetailView> {
         MaterialPageRoute(
           builder: (_) => Scaffold(
             appBar: AdoptiveAppBar(
-              title: Text('Student #${selectedStudentIndex + 101}', style: TextStyle(fontSize: 18.sp)),
+              title: Text(
+                'Student #${selectedStudentIndex + 101}',
+                style: TextStyle(fontSize: 18.sp),
+              ),
             ),
             body: SafeArea(
               child: StudentDetailPane(studentIndex: selectedStudentIndex),
@@ -91,9 +95,7 @@ class _StudentTrackingDetailViewState extends State<StudentTrackingDetailView> {
             selectedIndex: selectedStudentIndex,
             onSelect: _onSelectStudent,
           ),
-          secondary: StudentDetailPane(
-            studentIndex: selectedStudentIndex,
-          ),
+          secondary: StudentDetailPane(studentIndex: selectedStudentIndex),
         ),
       ),
     );
@@ -117,17 +119,23 @@ class StudentListPane extends StatelessWidget {
     return ListView.separated(
       padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
       itemCount: 8,
-      separatorBuilder: (_, __) => 10.verticalSpace,
+      separatorBuilder: (_, _) => 10.verticalSpace,
       itemBuilder: (context, index) {
         final isSelected = isDualOrTablet && (index == selectedIndex);
 
         return Card(
           elevation: isSelected ? 3 : 1,
-          color: isSelected ? Theme.of(context).colorScheme.primaryContainer.withOpacity(0.5) : null,
+          color: isSelected
+              ? Theme.of(context).colorScheme.primaryContainer
+                    .withValues(alpha: 0.5)
+              : null,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12.r),
             side: isSelected
-                ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)
+                ? BorderSide(
+                    color: Theme.of(context).colorScheme.primary,
+                    width: 1.5,
+                  )
                 : BorderSide.none,
           ),
           child: ListTile(
@@ -136,7 +144,7 @@ class StudentListPane extends StatelessWidget {
               radius: 20.r,
               backgroundColor: isSelected
                   ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.surfaceVariant,
+                  : Theme.of(context).colorScheme.surfaceContainerHighest,
               foregroundColor: isSelected ? Colors.white : null,
               child: Text('${index + 1}', style: TextStyle(fontSize: 14.sp)),
             ),
@@ -162,10 +170,7 @@ class StudentListPane extends StatelessWidget {
 class StudentDetailPane extends StatelessWidget {
   final int studentIndex;
 
-  const StudentDetailPane({
-    super.key,
-    required this.studentIndex,
-  });
+  const StudentDetailPane({super.key, required this.studentIndex});
 
   @override
   Widget build(BuildContext context) {
@@ -226,7 +231,10 @@ class StudentDetailPane extends StatelessWidget {
                     Divider(height: 20.h),
                     _MetricRow(label: 'GPA', value: '3.85 / 4.0'),
                     Divider(height: 20.h),
-                    _MetricRow(label: 'Assignments Completed', value: '42 / 44'),
+                    _MetricRow(
+                      label: 'Assignments Completed',
+                      value: '42 / 44',
+                    ),
                   ],
                 ),
               ),

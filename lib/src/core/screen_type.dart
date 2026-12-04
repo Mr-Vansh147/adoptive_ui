@@ -1,6 +1,1 @@
-enum ScreenType {
-  compact,
-  medium,
-  expanded,
-  foldable,
-}
+enum ScreenType { compact, medium, expanded, foldable }

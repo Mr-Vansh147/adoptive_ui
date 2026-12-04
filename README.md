@@ -1,161 +1,143 @@
 # adoptive_ui
 
-> **Write once, look native and balanced on every screen** — standard phones, tablets, foldables, and dual-screens.
+Adaptive Flutter layouts, clamped responsive scaling, and foldable/dual-display support for phones, tablets, desktops, and foldables — with zero required configuration.
 
 ---
 
-## Why adoptive_ui?
+## Highlights
 
-Most responsive packages use **linear scaling** (e.g. `20 * screenH / 926`). On iPads, Surface Duos, or foldable outer screens, height shrinks by ~30%, making fonts and buttons microscopic.
-
-`adoptive_ui` solves this with:
-- 🌐 **100% All-Platform Support**: Works out of the box on Android, iOS, iPadOS, Web, macOS, Windows, and Linux with zero native/platform-specific setup.
-- 🛡️ **Smart Clamping**: Automatically protects scale factors (`0.85x – 1.25x`) so UI never shrinks or blows up.
-- 📐 **Fold & Hinge Aware**: Built-in detection for folds and cutouts using Flutter's native `displayFeatures`.
-- 📱 **Balanced Tablet Layouts**: Automatic max-width centering on tablets/iPads with optional full-stretch.
-- ⚡ **Zero-Effort Migration**: Works with `.h`/`.w`/`.sp` and drop-in `size.height()` backwards compatibility.
+- **Zero-Config Defaults**: Works out of the box across iOS, Android, iPad, and foldables with clamped scaling (`0.85x – 1.25x`) and `600 / 840` breakpoints.
+- **Selective Rebuilds**: `AdoptiveScope` (`InheritedModel`) rebuilds widgets only when the specific `AdoptiveAspect` they read changes.
+- **State Preservation**: `AdoptiveScaffold` and `AdoptiveTwoPane` keep scroll positions, text inputs, and controllers intact across fold, unfold, and rotation changes.
+- **Seam & Cutout Aware**: Automatically splits along vertical or horizontal hinges, prevents double safe-area insets, isolates virtual keyboards to the lower pane, and keeps dialogs inside a single pane.
+- **Pose Simulation**: Test fold postures and seam angles on any device with `AdoptiveLayoutController`.
 
 ---
 
-## Quick Start
+## Installation
 
-### 1. Add Dependency
-```yaml
-dependencies:
-  adoptive_ui: ^0.0.1
+```bash
+flutter pub add adoptive_ui
 ```
 
-### 2. Initialize in `main.dart`
+Wrap your app in `AdoptiveScope` (optional, recommended for granular rebuilds and pose simulation):
+
 ```dart
 import 'package:flutter/material.dart';
 import 'package:adoptive_ui/adoptive_ui.dart';
 
 void main() {
-  AdoptiveScaler.init(
-    design: const Size(428, 926), // Your design canvas
-  );
-  runApp(const MyApp());
+  runApp(const AdoptiveScope(child: MyApp()));
 }
 ```
 
 ---
 
-## Core Features & Usage
+## Usage
 
-### 1. Responsive Sizing & Spacing Shortcuts
-```dart
-Text('Title', style: TextStyle(fontSize: 18.sp)),
+### Adaptive Navigation (`AdoptiveScaffold`)
 
-16.verticalSpace,    // SizedBox(height: 16.h)
-12.horizontalSpace,  // SizedBox(width: 12.w)
+Automatically shifts `navigationDestinations` from a bottom `NavigationBar` on phones to a side `NavigationRail` on tablets and unfolded screens while preserving `body` state:
 
-Container(
-  width: 120.w,
-  height: 50.h,
-  decoration: BoxDecoration(
-    borderRadius: BorderRadius.circular(12.r),
-  ),
-);
-
-// Viewport percentages:
-Container(width: 50.sw, height: 25.sh); // 50% width, 25% height
-```
-
-### 2. Responsive Value Selector
-Pick different values based on device type cleanly without messy `if/else`:
-```dart
-final columns = context.responsive<int>(
-  compact: 1,  // Phones
-  medium: 2,   // Small tablets / foldables
-  expanded: 3, // Large tablets / desktop
-);
-```
-
-### 3. Notch & Fold-Safe Containers
 ```dart
 AdoptiveScaffold(
-  appBar: AdoptiveAppBar(title: Text('Dashboard', style: TextStyle(fontSize: 18.sp))),
-  body: AdoptiveSafeArea(
-    child: AdoptiveBox(
-      maxContentWidth: 580, // Centers content on tablets
-      // allowStretch: true, // Set true if you want edge-to-edge stretching on tablets
-      child: MyScreenContent(),
-    ),
-  ),
+  appBar: AdoptiveAppBar(title: Text('Home', style: TextStyle(fontSize: 18.sp))),
+  selectedIndex: _index,
+  onDestinationSelected: (i) => setState(() => _index = i),
+  navigationDestinations: const [
+    NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
+    NavigationDestination(icon: Icon(Icons.settings), label: 'Settings'),
+  ],
+  body: const FeedPage(),
 );
 ```
 
-### 4. Dynamic Responsive Builder
-For screens that need entirely different layouts when rotating or resizing on desktop/web:
-```dart
-AdoptiveBuilder(
-  builder: (context, screenType, isTablet) {
-    if (isTablet) {
-      return const TabletDashboard();
-    }
-    return const MobileDashboard();
-  },
-);
-```
+### Split Layouts (`AdoptiveTwoPane`)
 
-### 5. Foldable & Tablet Split-Pane (Master-Detail)
+Splits automatically at physical hinges (vertical or horizontal) or adapts by breakpoint — no ratio required:
+
 ```dart
 AdoptiveTwoPane(
-  breakpoint: 600,
   primary: const ListPane(),
   secondary: const DetailPane(),
 );
 ```
 
-### 6. Context Helpers
+### Pane-Scoped Dialogs & Overlays
+
+Keep dialogs and floating controls inside a single unobstructed pane:
+
 ```dart
-context.isPhone      // true if compact screen
-context.isTablet     // true if tablet / wide screen
-context.hasFold      // true if physical fold/hinge exists
-context.isSpanned    // true if app spans across dual screens
-context.adaptivePadding() // insets respecting cutouts & minimum margins
+showAdoptivePaneDialog<void>(
+  context: context,
+  pane: AdoptiveTargetPane.auto, // .auto, .leading, or .trailing
+  builder: (context) => const AlertDialog(title: Text('Single-Pane Dialog')),
+);
+
+AdoptivePaneOverlay(
+  pane: AdoptiveTargetPane.trailing,
+  alignment: Alignment.bottomCenter,
+  child: const PlaybackBar(),
+);
 ```
 
-### 7. Drop-in Migration (Old Codebases)
-Keep legacy `size.height()` calls without refactoring hundreds of files:
+### Safe Area & Keyboard Isolation
+
 ```dart
-// In your constants file:
-import 'package:adoptive_ui/adoptive_ui.dart';
+AdoptiveSafeArea(
+  child: const MainContent(), // Consumes applied padding to prevent double insets
+);
 
-AdoptiveDynamicSize size = AdoptiveDynamicSize(926, 428);
-
-// All existing size.height(20) and size.width(16) now use clamped scaling!
+AdoptiveKeyboardGuard(
+  pane: AdoptiveInsetPane.leading, // Keeps upper pane unobstructed on horizontal folds
+  child: const TopPane(),
+);
 ```
 
----
+### Responsive Sizing, Context Helpers & Builders
 
-## Customization
+```dart
+// Clamped units & spacing
+Text('Title', style: TextStyle(fontSize: 18.sp));
+16.verticalSpace;
+12.horizontalSpace;
+Container(width: 50.sw, height: 25.sh);
 
-Everything is customizable either globally in `AdoptiveScaler.init(...)` or per widget:
+// Context selectors & fold queries
+final cols = context.responsive<int>(compact: 1, medium: 2, expanded: 3);
+context.isTablet;
+context.hasFold;
+context.foldAxis;     // AdoptiveFoldAxis.none / vertical / horizontal
+context.foldPosture;  // AdoptivePosture.open / halfOpen / closed / unknown
+
+// Aspect-filtered builder
+AdoptiveMetricsBuilder(
+  aspects: const {AdoptiveAspect.fold, AdoptiveAspect.posture},
+  builder: (context, metrics) => metrics.isHalfOpen ? TabletopView() : NormalView(),
+);
+```
+
+### Pose Simulation (Testing)
+
+```dart
+final controller = AdoptiveLayoutController(initialSeamAngle: 110.0);
+
+AdoptiveScope(
+  controller: controller,
+  overrideSize: const Size(800, 840),
+  child: const MyApp(),
+);
+```
+
+### Optional Global Customization
+
+Only needed if you want to override the built-in defaults:
 
 ```dart
 AdoptiveScaler.init(
   design: const Size(428, 926),
-  defaultMinMargin: 16.0,
   defaultCompactBreakpoint: 600.0,
+  defaultExpandedBreakpoint: 840.0,
   defaultMaxContentWidth: 580.0,
 );
 ```
-
----
-
-## Platform Support
-
-| Platform | Supported | Notes |
-| :--- | :---: | :--- |
-| **Android** | ✅ | Phones, Tablets, Foldables (Galaxy Fold, Pixel Fold, Surface Duo) |
-| **iOS / iPadOS** | ✅ | iPhones, iPads (with multitasking/Stage Manager support) |
-| **Web** | ✅ | Chrome, Safari, Edge, Firefox (responsive browser resizing) |
-| **macOS** | ✅ | Native desktop window scaling |
-| **Windows** | ✅ | Native desktop window scaling |
-| **Linux** | ✅ | Native desktop window scaling |
-
----
-
-## License
-MIT License.

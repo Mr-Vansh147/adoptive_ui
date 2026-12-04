@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Fully dynamic configuration for adaptive design canvas, margins, padding, and clamps.
@@ -115,13 +116,18 @@ class AdoptiveScaler {
     final screenSize = _getScreenSize(context);
     final shortest = math.min(screenSize.width, screenSize.height);
 
-    final factor = (shortest / designSize.width).clamp(effectiveMin, effectiveMax);
+    final factor = (shortest / designSize.width).clamp(
+      effectiveMin,
+      effectiveMax,
+    );
     return fontSize * factor;
   }
 
   /// Resolves active screen width safely.
-  static double getScreenWidth([BuildContext? context]) => _getScreenSize(context).width;
+  static double getScreenWidth([BuildContext? context]) =>
+      _getScreenSize(context).width;
 
   /// Resolves active screen height safely.
-  static double getScreenHeight([BuildContext? context]) => _getScreenSize(context).height;
+  static double getScreenHeight([BuildContext? context]) =>
+      _getScreenSize(context).height;
 }

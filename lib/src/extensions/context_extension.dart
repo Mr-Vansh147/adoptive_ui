@@ -1,59 +1,124 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../core/adoptive_data.dart';
 import '../core/adoptive_scaler.dart';
+import '../core/adoptive_scope.dart';
 import '../core/hardware_detector.dart';
 import '../core/screen_type.dart';
 
-/// Extension methods on [BuildContext] for dynamic queries, adaptive insets, and responsive value selectors.
+/// Extension methods on [BuildContext] for granular [AdoptiveScope] queries,
+/// fold/posture inspection, span profiles, adaptive insets, and responsive value selectors.
 extension AdoptiveContext on BuildContext {
-  /// Screen width
-  double get screenWidth => MediaQuery.sizeOf(this).width;
+  /// Full [AdoptiveMetrics] snapshot (subscribes to all aspects when inside [AdoptiveScope]).
+  AdoptiveMetrics get adoptiveMetrics => AdoptiveScope.of(this);
 
-  /// Screen height
-  double get screenHeight => MediaQuery.sizeOf(this).height;
+  /// Screen width (subscribes only to [AdoptiveAspect.size] when inside [AdoptiveScope]).
+  double get screenWidth =>
+      AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.size)?.size.width ??
+      MediaQuery.sizeOf(this).width;
 
-  /// Current [ScreenType] breakpoint (uses dynamic threshold values)
+  /// Screen height (subscribes only to [AdoptiveAspect.size] when inside [AdoptiveScope]).
+  double get screenHeight =>
+      AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.size)?.size.height ??
+      MediaQuery.sizeOf(this).height;
+
+  /// Current [ScreenType] breakpoint (subscribes only to [AdoptiveAspect.screenType]).
   ScreenType get screenType {
-    final width = screenWidth;
-    if (width < AdoptiveScaler.compactBreakpoint) {
-      return ScreenType.compact;
-    } else if (width < AdoptiveScaler.expandedBreakpoint) {
-      return ScreenType.medium;
-    } else {
-      return ScreenType.expanded;
-    }
+    final scoped = AdoptiveScope.maybeOf(
+      this,
+      aspect: AdoptiveAspect.screenType,
+    );
+    if (scoped != null) return scoped.screenType;
+
+    final width = MediaQuery.sizeOf(this).width;
+    return HardwareDetector.resolveScreenType(
+      width,
+      hasFold: HardwareDetector.hasFoldOrHinge(this),
+    );
   }
 
-  /// Whether current screen qualifies as a tablet / large screen
+  /// Horizontal and vertical [AdoptiveSpanProfile].
+  AdoptiveSpanProfile get spanProfile {
+    final scoped = AdoptiveScope.maybeOf(
+      this,
+      aspect: AdoptiveAspect.spanProfile,
+    );
+    if (scoped != null) return scoped.spanProfile;
+    return HardwareDetector.getSpanProfile(MediaQuery.sizeOf(this));
+  }
+
+  /// Horizontal [AdoptiveSpanTier] (`narrow`, `wide`, or `unknown`).
+  AdoptiveSpanTier get horizontalSpan => spanProfile.horizontal;
+
+  /// Vertical [AdoptiveSpanTier] (`narrow`, `wide`, or `unknown`).
+  AdoptiveSpanTier get verticalSpan => spanProfile.vertical;
+
+  /// Whether horizontal span tier is [AdoptiveSpanTier.narrow].
+  bool get isHorizontalNarrow => spanProfile.isHorizontalNarrow;
+
+  /// Whether horizontal span tier is [AdoptiveSpanTier.wide].
+  bool get isHorizontalWide => spanProfile.isHorizontalWide;
+
+  /// Whether current screen qualifies as a tablet / large screen.
   bool get isTablet => screenWidth >= AdoptiveScaler.compactBreakpoint;
 
-  /// Whether current screen is a compact phone screen
+  /// Whether current screen is a compact phone screen.
   bool get isPhone => screenWidth < AdoptiveScaler.compactBreakpoint;
 
-  /// Whether device has an active physical hinge or fold crease
-  bool get hasFold => HardwareDetector.hasFoldOrHinge(this);
+  /// Whether device has an active physical hinge or fold crease.
+  bool get hasFold =>
+      AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.fold)?.hasFold ??
+      HardwareDetector.hasFoldOrHinge(this);
 
-  /// Boundary of hinge/fold if present
-  Rect? get hingeBounds => HardwareDetector.getHingeBounds(this);
+  /// Boundary of hinge/fold if present.
+  Rect? get hingeBounds =>
+      AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.fold)?.hingeBounds ??
+      HardwareDetector.getHingeBounds(this);
 
-  /// Whether the app is spanned across dual screens or fold line
-  bool get isSpanned => HardwareDetector.isSpanned(this);
+  /// Whether the app is spanned across dual screens or fold line.
+  bool get isSpanned =>
+      AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.fold)?.isSpanned ??
+      HardwareDetector.isSpanned(this);
 
-  /// Adaptive edge padding with optional dynamic overrides
-  EdgeInsets adaptivePadding({
-    double? minHorizontal,
-    double? minVertical,
-  }) {
-    final media = MediaQuery.of(this);
+  /// Axis of the active fold seam (`none`, `vertical`, or `horizontal`).
+  AdoptiveFoldAxis get foldAxis =>
+      AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.fold)?.foldAxis ??
+      HardwareDetector.getFoldAxis(this);
+
+  /// Current [AdoptivePosture] (`open`, `halfOpen`, `closed`, `unknown`).
+  AdoptivePosture get foldPosture =>
+      AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.posture)?.posture ??
+      HardwareDetector.getPosture(this);
+
+  /// Optional seam angle in degrees (`0.0` to `180.0`) when provided by [AdoptiveScope].
+  double? get seamAngle =>
+      AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.posture)?.seamAngle;
+
+  /// Computed leading/trailing split regions around the active seam, if spanned.
+  AdoptiveSplitRegions? get splitRegions =>
+      AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.fold)?.splitRegions ??
+      HardwareDetector.getSplitRegions(this);
+
+  /// All hardware-occupied zones (hinges, folds, cutouts, cameras).
+  List<AdoptiveHardwareZone> get hardwareZones =>
+      AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.fold)?.hardwareZones ??
+      HardwareDetector.getHardwareZones(this);
+
+  /// Adaptive edge padding with optional dynamic overrides.
+  EdgeInsets adaptivePadding({double? minHorizontal, double? minVertical}) {
+    final padding =
+        AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.insets)?.padding ??
+        MediaQuery.paddingOf(this);
     final minH = minHorizontal ?? AdoptiveScaler.minHorizontalPadding;
     final minV = minVertical ?? AdoptiveScaler.minVerticalPadding;
 
     return EdgeInsets.only(
-      left: math.max(media.padding.left, minH),
-      right: math.max(media.padding.right, minH),
-      top: math.max(media.padding.top, minV),
-      bottom: math.max(media.padding.bottom, minV),
+      left: math.max(padding.left, minH),
+      right: math.max(padding.right, minH),
+      top: math.max(padding.top, minV),
+      bottom: math.max(padding.bottom, minV),
     );
   }
 
@@ -69,12 +134,7 @@ extension AdoptiveContext on BuildContext {
   ///   expanded: 3,
   /// );
   /// ```
-  T responsive<T>({
-    required T compact,
-    T? medium,
-    T? expanded,
-    T? foldable,
-  }) {
+  T responsive<T>({required T compact, T? medium, T? expanded, T? foldable}) {
     if (hasFold && foldable != null) {
       return foldable;
     }

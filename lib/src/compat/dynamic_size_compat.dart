@@ -1,4 +1,5 @@
 import 'dart:ui';
+
 import '../core/adoptive_scaler.dart';
 
 /// 100% drop-in replacement for existing legacy `size.height()` & `size.width()` calls.
