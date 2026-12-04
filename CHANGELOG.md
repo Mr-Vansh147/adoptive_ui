@@ -2,6 +2,12 @@
 
 All notable changes to `adoptive_ui` will be documented in this file.
 
+## 0.0.3
+
+* Added native iOS fold, hinge, and side-strip bridge (`AdoptiveUiPlugin`) integrated into `AdoptiveScope`.
+* Added `AdoptiveStripEdge` detection and automatic right/left `NavigationRail` placement in `AdoptiveScaffold`.
+* Added dual-screen side-strip fallback for `AdoptivePaneOverlay` and `showAdoptivePaneDialog`.
+
 ## 0.0.2
 
 * Switched core, extension, and layout-only widgets to `package:flutter/widgets.dart` and resolved Flutter 3.47+ `material.dart` deprecation lints for 160/160 pub.dev static analysis.

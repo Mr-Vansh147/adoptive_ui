@@ -59,8 +59,24 @@ class AdoptivePaneOverlay extends StatelessWidget {
     final size = sizeMetrics?.size ?? MediaQuery.sizeOf(context);
     final viewInsets =
         insetsMetrics?.viewInsets ?? MediaQuery.viewInsetsOf(context);
-    final splitRegions =
+    var splitRegions =
         foldMetrics?.splitRegions ?? HardwareDetector.getSplitRegions(context);
+    final stripEdge =
+        foldMetrics?.stripEdge ?? HardwareDetector.getStripEdge(context);
+
+    // Fallback for dual-screen displays where a side strip is present on a wide
+    // unfolded window without explicit DisplayFeature hinge bounds.
+    if (splitRegions == null &&
+        stripEdge != AdoptiveStripEdge.none &&
+        size.width >= 600.0) {
+      final half = size.width / 2;
+      splitRegions = AdoptiveSplitRegions(
+        leading: Rect.fromLTWH(0, 0, half, size.height),
+        trailing: Rect.fromLTWH(half, 0, half, size.height),
+        seam: Rect.fromLTWH(half, 0, 0, size.height),
+        axis: AdoptiveFoldAxis.vertical,
+      );
+    }
 
     if (splitRegions == null) {
       Widget content = Align(alignment: alignment, child: child);

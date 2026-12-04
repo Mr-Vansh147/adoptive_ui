@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'adoptive_data.dart';
@@ -139,10 +141,98 @@ class AdoptiveScope extends StatefulWidget {
 }
 
 class _AdoptiveScopeState extends State<AdoptiveScope> {
+  static const EventChannel _iosEventChannel = EventChannel(
+    'adoptive_ui/display_events',
+  );
+
+  StreamSubscription<dynamic>? _nativeSub;
+  List<DisplayFeature>? _nativeFeatures;
+  AdoptivePosture? _nativePosture;
+  double? _nativeSeamAngle;
+  AdoptiveStripEdge? _nativeStripEdge;
+
   @override
   void initState() {
     super.initState();
     widget.controller?.addListener(_onControllerChanged);
+    _subscribeNativeBridgeIfNeeded();
+  }
+
+  void _subscribeNativeBridgeIfNeeded() {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return;
+    try {
+      _nativeSub = _iosEventChannel.receiveBroadcastStream().listen(
+        _handleNativeEvent,
+        onError: (_) {},
+      );
+    } on MissingPluginException {
+      // Safe no-op when native bridge is unavailable (e.g., widget tests).
+    } catch (_) {}
+  }
+
+  void _handleNativeEvent(dynamic raw) {
+    if (!mounted || raw is! Map) return;
+
+    final rawFeatures = raw['features'];
+    List<DisplayFeature>? parsedFeatures;
+    if (rawFeatures is List) {
+      parsedFeatures = <DisplayFeature>[];
+      for (final item in rawFeatures) {
+        if (item is! Map) continue;
+        final left = (item['left'] as num?)?.toDouble() ?? 0.0;
+        final top = (item['top'] as num?)?.toDouble() ?? 0.0;
+        final width = (item['width'] as num?)?.toDouble() ?? 0.0;
+        final height = (item['height'] as num?)?.toDouble() ?? 0.0;
+        final typeStr = item['type'] as String? ?? 'unknown';
+        final stateStr = item['state'] as String? ?? 'unknown';
+
+        final type = switch (typeStr) {
+          'hinge' => DisplayFeatureType.hinge,
+          'fold' => DisplayFeatureType.fold,
+          'cutout' => DisplayFeatureType.cutout,
+          _ => DisplayFeatureType.unknown,
+        };
+        final state = switch (stateStr) {
+          'flat' => DisplayFeatureState.postureFlat,
+          'halfOpen' => DisplayFeatureState.postureHalfOpened,
+          _ => DisplayFeatureState.unknown,
+        };
+
+        parsedFeatures.add(
+          DisplayFeature(
+            bounds: Rect.fromLTWH(left, top, width, height),
+            type: type,
+            state: state,
+          ),
+        );
+      }
+    }
+
+    final postureStr = raw['posture'] as String?;
+    final parsedPosture = switch (postureStr) {
+      'open' => AdoptivePosture.open,
+      'halfOpen' => AdoptivePosture.halfOpen,
+      'closed' => AdoptivePosture.closed,
+      'unknown' => AdoptivePosture.unknown,
+      _ => null,
+    };
+
+    final parsedAngle = (raw['seamAngle'] as num?)?.toDouble();
+
+    final stripStr = raw['stripEdge'] as String?;
+    final parsedStrip = switch (stripStr) {
+      'leading' => AdoptiveStripEdge.leading,
+      'trailing' => AdoptiveStripEdge.trailing,
+      'none' => AdoptiveStripEdge.none,
+      _ => null,
+    };
+
+    setState(() {
+      _nativeFeatures = parsedFeatures;
+      _nativePosture = parsedPosture;
+      _nativeSeamAngle = parsedAngle;
+      _nativeStripEdge = parsedStrip;
+    });
   }
 
   @override
@@ -156,6 +246,7 @@ class _AdoptiveScopeState extends State<AdoptiveScope> {
 
   @override
   void dispose() {
+    _nativeSub?.cancel();
     widget.controller?.removeListener(_onControllerChanged);
     super.dispose();
   }
@@ -173,9 +264,14 @@ class _AdoptiveScopeState extends State<AdoptiveScope> {
       context,
       overrideSize: widget.overrideSize,
       overrideFeatures:
-          widget.overrideDisplayFeatures ?? controller?.displayFeatures,
-      overrideSeamAngle: widget.overrideSeamAngle ?? controller?.seamAngle,
-      overridePosture: widget.overridePosture ?? controller?.posture,
+          widget.overrideDisplayFeatures ??
+          controller?.displayFeatures ??
+          _nativeFeatures,
+      overrideSeamAngle:
+          widget.overrideSeamAngle ?? controller?.seamAngle ?? _nativeSeamAngle,
+      overridePosture:
+          widget.overridePosture ?? controller?.posture ?? _nativePosture,
+      overrideStripEdge: _nativeStripEdge,
     );
 
     return _AdoptiveInheritedModel(metrics: metrics, child: widget.child);
@@ -230,6 +326,7 @@ class _AdoptiveInheritedModel extends InheritedModel<AdoptiveAspect> {
             metrics.foldAxis != old.foldAxis ||
             metrics.hingeBounds != old.hingeBounds ||
             metrics.splitRegions != old.splitRegions ||
+            metrics.stripEdge != old.stripEdge ||
             !listEquals(metrics.hardwareZones, old.hardwareZones))) {
       return true;
     }

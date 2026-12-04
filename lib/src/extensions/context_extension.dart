@@ -106,6 +106,11 @@ extension AdoptiveContext on BuildContext {
       AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.fold)?.hardwareZones ??
       HardwareDetector.getHardwareZones(this);
 
+  /// Side strip edge where system navigation or a camera/status cluster sits.
+  AdoptiveStripEdge get stripEdge =>
+      AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.fold)?.stripEdge ??
+      HardwareDetector.getStripEdge(this);
+
   /// Adaptive edge padding with optional dynamic overrides.
   EdgeInsets adaptivePadding({double? minHorizontal, double? minVertical}) {
     final padding =

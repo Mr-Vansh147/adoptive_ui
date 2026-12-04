@@ -32,6 +32,18 @@ enum AdoptiveFoldAxis {
   horizontal,
 }
 
+/// Side strip edge where system navigation or camera/status cluster sits.
+enum AdoptiveStripEdge {
+  /// No side strip detected.
+  none,
+
+  /// Side strip is on the leading (left in LTR) edge.
+  leading,
+
+  /// Side strip is on the trailing (right in LTR) edge.
+  trailing,
+}
+
 /// Kind of hardware-occupied display zone.
 enum AdoptiveZoneKind {
   /// A hinge or fold seam that divides the viewport into distinct panes.
@@ -189,6 +201,9 @@ class AdoptiveMetrics {
   /// All hardware-occupied zones (hinges, folds, cutouts, cameras).
   final List<AdoptiveHardwareZone> hardwareZones;
 
+  /// Side strip edge where system navigation or a camera/status cluster sits.
+  final AdoptiveStripEdge stripEdge;
+
   /// System safe-area padding (notches, status bar, navigation bar).
   final EdgeInsets padding;
 
@@ -208,6 +223,7 @@ class AdoptiveMetrics {
     this.seamAngle,
     required this.splitRegions,
     required this.hardwareZones,
+    this.stripEdge = AdoptiveStripEdge.none,
     required this.padding,
     required this.viewInsets,
   });
@@ -237,6 +253,7 @@ class AdoptiveMetrics {
         other.seamAngle == seamAngle &&
         other.splitRegions == splitRegions &&
         listEquals(other.hardwareZones, hardwareZones) &&
+        other.stripEdge == stripEdge &&
         other.padding == padding &&
         other.viewInsets == viewInsets;
   }
@@ -255,6 +272,7 @@ class AdoptiveMetrics {
     seamAngle,
     splitRegions,
     Object.hashAll(hardwareZones),
+    stripEdge,
     padding,
     viewInsets,
   );

@@ -1,8 +1,10 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../core/adoptive_data.dart';
 import '../core/adoptive_scaler.dart';
 import '../core/adoptive_scope.dart';
+import '../core/hardware_detector.dart';
 import 'adoptive_box.dart';
 import 'adoptive_safe_area.dart';
 
@@ -197,7 +199,10 @@ class _AdoptiveScaffoldState extends State<AdoptiveScaffold> {
       context,
       aspect: AdoptiveAspect.fold,
     );
-    final hasFold = foldData?.hasFold ?? false;
+    final hasFold =
+        foldData?.hasFold ?? HardwareDetector.hasFoldOrHinge(context);
+    final stripEdge =
+        foldData?.stripEdge ?? HardwareDetector.getStripEdge(context);
 
     final hasAdaptiveNav =
         widget.navigationDestinations != null ||
@@ -207,7 +212,10 @@ class _AdoptiveScaffoldState extends State<AdoptiveScaffold> {
     final effectiveRailBreakpoint =
         widget.railBreakpoint ?? AdoptiveScaler.compactBreakpoint;
     final useSideRail =
-        hasAdaptiveNav && (width >= effectiveRailBreakpoint || hasFold);
+        hasAdaptiveNav &&
+        (width >= effectiveRailBreakpoint ||
+            hasFold ||
+            stripEdge != AdoptiveStripEdge.none);
 
     final content = _buildBodyContent(context);
     final sideRail = useSideRail ? _buildSideRail(context, width) : null;
@@ -215,13 +223,33 @@ class _AdoptiveScaffoldState extends State<AdoptiveScaffold> {
 
     Widget? scaffoldBody = content;
     if (sideRail != null) {
+      final isTrailing = stripEdge == AdoptiveStripEdge.trailing;
+      final railWithSafeArea = SafeArea(
+        left: !isTrailing,
+        right: isTrailing,
+        child: sideRail,
+      );
+      final bodySlot = Expanded(
+        child: MediaQuery.removePadding(
+          context: context,
+          removeLeft: !isTrailing,
+          removeRight: isTrailing,
+          child: content ?? const SizedBox.shrink(),
+        ),
+      );
       scaffoldBody = Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          sideRail,
-          const VerticalDivider(thickness: 1, width: 1),
-          Expanded(child: content ?? const SizedBox.shrink()),
-        ],
+        children: isTrailing
+            ? [
+                bodySlot,
+                const VerticalDivider(thickness: 1, width: 1),
+                railWithSafeArea,
+              ]
+            : [
+                railWithSafeArea,
+                const VerticalDivider(thickness: 1, width: 1),
+                bodySlot,
+              ],
       );
     }
 

@@ -197,6 +197,25 @@ class HardwareDetector {
     return AdoptiveSpanProfile(horizontal: horizontal, vertical: vertical);
   }
 
+  /// Detects if a side navigation/camera strip is present along the left or right edge.
+  static AdoptiveStripEdge getStripEdge(
+    BuildContext context, {
+    AdoptiveStripEdge? overrideStripEdge,
+  }) {
+    if (overrideStripEdge != null &&
+        overrideStripEdge != AdoptiveStripEdge.none) {
+      return overrideStripEdge;
+    }
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    if (viewPadding.right >= 44.0 && viewPadding.top < 44.0) {
+      return AdoptiveStripEdge.trailing;
+    }
+    if (viewPadding.left >= 44.0 && viewPadding.top < 44.0) {
+      return AdoptiveStripEdge.leading;
+    }
+    return AdoptiveStripEdge.none;
+  }
+
   /// Resolves [ScreenType] from a logical width and fold state.
   static ScreenType resolveScreenType(double width, {bool hasFold = false}) {
     if (width < AdoptiveScaler.compactBreakpoint) {
@@ -215,6 +234,7 @@ class HardwareDetector {
     List<DisplayFeature>? overrideFeatures,
     double? overrideSeamAngle,
     AdoptivePosture? overridePosture,
+    AdoptiveStripEdge? overrideStripEdge,
   }) {
     final size = overrideSize ?? MediaQuery.sizeOf(context);
     final features = overrideFeatures ?? MediaQuery.displayFeaturesOf(context);
@@ -241,6 +261,10 @@ class HardwareDetector {
       overrideFeatures: features,
     );
     final hardwareZones = getHardwareZones(context, overrideFeatures: features);
+    final stripEdge = getStripEdge(
+      context,
+      overrideStripEdge: overrideStripEdge,
+    );
     final spanProfile = getSpanProfile(size);
     final screenType = resolveScreenType(size.width, hasFold: hasFold);
 
@@ -257,6 +281,7 @@ class HardwareDetector {
       seamAngle: overrideSeamAngle,
       splitRegions: splitRegions,
       hardwareZones: hardwareZones,
+      stripEdge: stripEdge,
       padding: padding,
       viewInsets: viewInsets,
     );

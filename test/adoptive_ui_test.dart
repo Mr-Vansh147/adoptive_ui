@@ -328,4 +328,67 @@ void main() {
 
     expect(find.text('InnerTop: 0.0'), findsOneWidget);
   });
+
+  testWidgets(
+    'AdoptiveScaffold places NavigationRail on trailing side strip from viewPadding',
+    (tester) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(480, 700),
+            viewPadding: EdgeInsets.only(right: 84),
+            padding: EdgeInsets.only(right: 84),
+          ),
+          child: const MaterialApp(
+            home: AdoptiveScope(
+              child: AdoptiveScaffold(
+                navigationDestinations: [
+                  NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
+                  NavigationDestination(
+                    icon: Icon(Icons.person),
+                    label: 'Profile',
+                  ),
+                ],
+                body: Text('MainBody'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(NavigationRail), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+      final railCenter = tester.getCenter(find.byType(NavigationRail));
+      final bodyCenter = tester.getCenter(find.text('MainBody'));
+      expect(railCenter.dx, greaterThan(bodyCenter.dx));
+    },
+  );
+
+  testWidgets(
+    'AdoptivePaneOverlay splits wide window with side strip even without DisplayFeatures',
+    (tester) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(840, 700),
+            viewPadding: EdgeInsets.only(right: 84),
+            padding: EdgeInsets.only(right: 84),
+          ),
+          child: const MaterialApp(
+            home: AdoptiveScope(
+              child: Scaffold(
+                body: AdoptivePaneOverlay(
+                  pane: AdoptiveTargetPane.trailing,
+                  child: Text('TrailingDialog'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final dialogCenter = tester.getCenter(find.text('TrailingDialog'));
+      expect(dialogCenter.dx, greaterThan(420.0));
+    },
+  );
 }
