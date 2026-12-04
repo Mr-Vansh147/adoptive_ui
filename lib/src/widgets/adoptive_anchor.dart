@@ -5,6 +5,33 @@ import '../core/adoptive_data.dart';
 import '../core/adoptive_scope.dart';
 import '../core/hardware_detector.dart';
 
+/// Semantic role of a route or dialog used to pick a corner `anchorPoint`
+/// for `showDialog`, `showModalBottomSheet`, `showGeneralDialog`, or
+/// `DisplayFeatureSubScreen`.
+///
+/// - Across a vertical fold, both [content] and [controls] target the trailing half
+///   (respecting [Directionality]).
+/// - Across a horizontal fold, [content] targets the upper half and [controls]
+///   targets the lower half.
+enum AdoptiveDialogRole {
+  /// Alerts, confirmations, or reading dialogs.
+  content,
+
+  /// Action sheets, pickers, or media controls.
+  controls;
+
+  /// Resolves the window-corner [Offset] for `anchorPoint` in [context].
+  Offset resolvePoint(BuildContext context) {
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final dx = isRtl ? 0.0 : double.maxFinite;
+    final dy = switch (this) {
+      content => 0.0,
+      controls => double.maxFinite,
+    };
+    return Offset(dx, dy);
+  }
+}
+
 /// Which pane of a spanned foldable display an [AdoptivePaneOverlay] or dialog targets.
 enum AdoptiveTargetPane {
   /// Automatically picks the best unobstructed pane (e.g., the leading/top pane
@@ -15,7 +42,18 @@ enum AdoptiveTargetPane {
   leading,
 
   /// Targets the trailing pane (right for vertical seam, bottom for horizontal seam).
-  trailing,
+  trailing;
+
+  /// Resolves a window-corner [Offset] suitable for `anchorPoint` on
+  /// `showDialog`, `showModalBottomSheet`, or `DisplayFeatureSubScreen`.
+  Offset resolveAnchorPoint(BuildContext context) {
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    return switch (this) {
+      auto => Offset(isRtl ? 0.0 : double.maxFinite, 0.0),
+      leading => Offset(isRtl ? double.maxFinite : 0.0, 0.0),
+      trailing => Offset(isRtl ? 0.0 : double.maxFinite, double.maxFinite),
+    };
+  }
 }
 
 /// Positions and constrains overlays, alerts, popovers, or media controls
@@ -146,6 +184,7 @@ Future<T?> showAdoptivePaneDialog<T>({
 }) {
   return showDialog<T>(
     context: context,
+    anchorPoint: pane.resolveAnchorPoint(context),
     barrierDismissible: barrierDismissible,
     barrierColor: barrierColor,
     barrierLabel: barrierLabel,

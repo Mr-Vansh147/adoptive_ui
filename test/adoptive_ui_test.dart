@@ -391,4 +391,221 @@ void main() {
       expect(dialogCenter.dx, greaterThan(420.0));
     },
   );
+
+  testWidgets(
+    'AdoptiveScaffold navigationBuilder scopes MediaQuery and places strip on right/bottom',
+    (tester) async {
+      AdoptiveNavigationPlacement? capturedPlacement;
+      EdgeInsets? navPadding;
+      EdgeInsets? bodyPadding;
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(500, 700),
+            viewPadding: EdgeInsets.only(right: 84, bottom: 20),
+            padding: EdgeInsets.only(right: 84, bottom: 20),
+          ),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: AdoptiveScaffold(
+              wrapWithSafeArea: false,
+              navigationBuilder: (context, placement) {
+                capturedPlacement = placement;
+                navPadding = MediaQuery.paddingOf(context);
+                return SizedBox(
+                  height: 60,
+                  child: Text('Nav:${placement.axis.name}'),
+                );
+              },
+              body: Builder(
+                builder: (context) {
+                  bodyPadding = MediaQuery.paddingOf(context);
+                  return const Text('BodySlot');
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(capturedPlacement, AdoptiveNavigationPlacement.right);
+      expect(find.text('Nav:vertical'), findsOneWidget);
+      expect(bodyPadding?.right, 0.0);
+      expect(navPadding?.bottom, 20.0);
+    },
+  );
+
+  testWidgets(
+    'AdoptiveScaffold bottom body reclaims height covered by keyboard',
+    (tester) async {
+      Size? bodySize;
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(800, 600),
+            viewInsets: EdgeInsets.only(bottom: 300),
+          ),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: AdoptiveScaffold(
+              wrapWithSafeArea: false,
+              navigationBuilder: (context, placement) {
+                return const SizedBox(height: 80, child: Text('BottomNav'));
+              },
+              body: LayoutBuilder(
+                builder: (context, constraints) {
+                  bodySize = constraints.biggest;
+                  return const Text('Body');
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Keyboard (300) covers bottom nav (80), so body gets full 600 height.
+      expect(bodySize?.height, 600.0);
+    },
+  );
+
+  testWidgets(
+    'AdoptiveDialogRole and AdoptiveTargetPane resolve LTR and RTL anchor points',
+    (tester) async {
+      late Offset ltrContent;
+      late Offset ltrControls;
+      late Offset rtlContent;
+
+      await tester.pumpWidget(
+        Column(
+          children: [
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Builder(
+                builder: (context) {
+                  ltrContent = AdoptiveDialogRole.content.resolvePoint(context);
+                  ltrControls = AdoptiveDialogRole.controls.resolvePoint(
+                    context,
+                  );
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+            Directionality(
+              textDirection: TextDirection.rtl,
+              child: Builder(
+                builder: (context) {
+                  rtlContent = AdoptiveDialogRole.content.resolvePoint(context);
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+
+      expect(ltrContent, const Offset(double.maxFinite, 0.0));
+      expect(ltrControls, const Offset(double.maxFinite, double.maxFinite));
+      expect(rtlContent, const Offset(0.0, 0.0));
+    },
+  );
+
+  testWidgets('HardwareDetector ignores edge-flush folds in Split View', (
+    tester,
+  ) async {
+    const edgeHinge = DisplayFeature(
+      bounds: Rect.fromLTWH(0, 0, 12, 800),
+      type: DisplayFeatureType.hinge,
+      state: DisplayFeatureState.postureFlat,
+    );
+
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(
+          size: Size(400, 800),
+          displayFeatures: [edgeHinge],
+        ),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: AdoptiveScope(
+            child: AdoptiveMetricsBuilder(builder: _buildFoldFlag),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('hasFold:false'), findsOneWidget);
+  });
+
+  testWidgets(
+    'AdoptiveTwoPane scopes MediaQuery padding and keyboard insets per pane',
+    (tester) async {
+      const horizontalHinge = DisplayFeature(
+        bounds: Rect.fromLTWH(0, 390, 800, 20),
+        type: DisplayFeatureType.hinge,
+        state: DisplayFeatureState.postureHalfOpened,
+      );
+
+      EdgeInsets? topInsets;
+      EdgeInsets? bottomInsets;
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(800, 800),
+            viewInsets: EdgeInsets.only(bottom: 260),
+            displayFeatures: [horizontalHinge],
+          ),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: AdoptiveTwoPane(
+              primary: Builder(
+                builder: (context) {
+                  topInsets = MediaQuery.viewInsetsOf(context);
+                  return const Text('Top');
+                },
+              ),
+              secondary: Builder(
+                builder: (context) {
+                  bottomInsets = MediaQuery.viewInsetsOf(context);
+                  return const Text('Bottom');
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(topInsets?.bottom, 0.0);
+      expect(bottomInsets?.bottom, 260.0);
+    },
+  );
+
+  testWidgets('AdoptiveDebugTools cycles simulated poses on tap', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(size: Size(800, 800)),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: AdoptiveDebugTools(child: Text('AppRoot')),
+        ),
+      ),
+    );
+
+    expect(find.text('Pose: off'), findsOneWidget);
+    await tester.tap(find.text('Pose: off'));
+    await tester.pump();
+    expect(find.text('Pose: strip'), findsOneWidget);
+
+    await tester.tap(find.text('Pose: strip'));
+    await tester.pump();
+    expect(find.text('Pose: book'), findsOneWidget);
+  });
+}
+
+Widget _buildFoldFlag(BuildContext context, AdoptiveMetrics metrics) {
+  return Text('hasFold:${metrics.hasFold}');
 }

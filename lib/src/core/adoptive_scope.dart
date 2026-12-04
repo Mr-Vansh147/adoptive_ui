@@ -327,6 +327,7 @@ class _AdoptiveInheritedModel extends InheritedModel<AdoptiveAspect> {
             metrics.hingeBounds != old.hingeBounds ||
             metrics.splitRegions != old.splitRegions ||
             metrics.stripEdge != old.stripEdge ||
+            metrics.stripMetrics != old.stripMetrics ||
             !listEquals(metrics.hardwareZones, old.hardwareZones))) {
       return true;
     }

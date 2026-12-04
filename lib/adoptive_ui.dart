@@ -13,6 +13,7 @@ export 'src/widgets/adoptive_anchor.dart';
 export 'src/widgets/adoptive_app_bar.dart';
 export 'src/widgets/adoptive_box.dart';
 export 'src/widgets/adoptive_builder.dart';
+export 'src/widgets/adoptive_debug_tools.dart';
 export 'src/widgets/adoptive_safe_area.dart';
 export 'src/widgets/adoptive_scaffold.dart';
 export 'src/widgets/adoptive_two_pane.dart';

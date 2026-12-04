@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
@@ -9,43 +10,56 @@ import 'screen_type.dart';
 /// Fold, hinge, posture, hardware-zone, and span-profile detector built on
 /// Flutter's native [DisplayFeature] and [MediaQuery] APIs.
 class HardwareDetector {
+  /// Returns `true` if [bounds] splits [size] into two non-empty panes rather
+  /// than sitting flush against a Split View or window edge.
+  static bool _splitsWindow(Rect bounds, Size size) {
+    if (size.isEmpty) return true;
+    final isVertical = bounds.height >= bounds.width;
+    if (isVertical) {
+      return bounds.left > 1.0 && bounds.right < size.width - 1.0;
+    }
+    return bounds.top > 1.0 && bounds.bottom < size.height - 1.0;
+  }
+
   /// Detects if the device has an active physical hinge or fold crease.
   static bool hasFoldOrHinge(
     BuildContext context, {
     List<DisplayFeature>? overrideFeatures,
+    Size? overrideSize,
   }) {
-    final features = overrideFeatures ?? MediaQuery.displayFeaturesOf(context);
-    return features.any(
-      (f) =>
-          f.type == DisplayFeatureType.hinge ||
-          f.type == DisplayFeatureType.fold,
-    );
+    return getPrimaryFoldFeature(
+          context,
+          overrideFeatures: overrideFeatures,
+          overrideSize: overrideSize,
+        ) !=
+        null;
   }
 
   /// Returns the pixel boundary ([Rect]) of the physical hinge or fold crease.
   static Rect? getHingeBounds(
     BuildContext context, {
     List<DisplayFeature>? overrideFeatures,
+    Size? overrideSize,
   }) {
-    final features = overrideFeatures ?? MediaQuery.displayFeaturesOf(context);
-    for (final feature in features) {
-      if (feature.type == DisplayFeatureType.hinge ||
-          feature.type == DisplayFeatureType.fold) {
-        return feature.bounds;
-      }
-    }
-    return null;
+    return getPrimaryFoldFeature(
+      context,
+      overrideFeatures: overrideFeatures,
+      overrideSize: overrideSize,
+    )?.bounds;
   }
 
-  /// Returns the primary hinge/fold [DisplayFeature], if present.
+  /// Returns the primary hinge/fold [DisplayFeature], if it splits the window.
   static DisplayFeature? getPrimaryFoldFeature(
     BuildContext context, {
     List<DisplayFeature>? overrideFeatures,
+    Size? overrideSize,
   }) {
     final features = overrideFeatures ?? MediaQuery.displayFeaturesOf(context);
+    final size = overrideSize ?? MediaQuery.sizeOf(context);
     for (final feature in features) {
-      if (feature.type == DisplayFeatureType.hinge ||
-          feature.type == DisplayFeatureType.fold) {
+      if ((feature.type == DisplayFeatureType.hinge ||
+              feature.type == DisplayFeatureType.fold) &&
+          _splitsWindow(feature.bounds, size)) {
         return feature;
       }
     }
@@ -207,13 +221,69 @@ class HardwareDetector {
       return overrideStripEdge;
     }
     final viewPadding = MediaQuery.viewPaddingOf(context);
-    if (viewPadding.right >= 44.0 && viewPadding.top < 44.0) {
+    if (viewPadding.right >= 60.0 && viewPadding.top < 44.0) {
       return AdoptiveStripEdge.trailing;
     }
-    if (viewPadding.left >= 44.0 && viewPadding.top < 44.0) {
+    if (viewPadding.left >= 60.0 && viewPadding.top < 44.0) {
       return AdoptiveStripEdge.leading;
     }
     return AdoptiveStripEdge.none;
+  }
+
+  /// Computes [AdoptiveStripMetrics] from [viewPadding] and overlapping cutouts, if present.
+  static AdoptiveStripMetrics? getStripMetrics(
+    BuildContext context, {
+    Size? overrideSize,
+    List<AdoptiveHardwareZone>? hardwareZones,
+    bool detectStrip = true,
+  }) {
+    if (!detectStrip) return null;
+
+    final size = overrideSize ?? MediaQuery.sizeOf(context);
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    if (viewPadding.top >= 44.0) return null;
+
+    final AdoptiveStripSide side;
+    final Rect rect;
+    if (viewPadding.right >= 60.0) {
+      side = AdoptiveStripSide.right;
+      rect = Rect.fromLTWH(
+        size.width - viewPadding.right,
+        0,
+        viewPadding.right,
+        size.height,
+      );
+    } else if (viewPadding.left >= 60.0) {
+      side = AdoptiveStripSide.left;
+      rect = Rect.fromLTWH(0, 0, viewPadding.left, size.height);
+    } else {
+      return null;
+    }
+
+    final zones = hardwareZones ?? getHardwareZones(context);
+    var topClearance = 0.0;
+    var bottomClearance = 0.0;
+    final midY = size.height / 2;
+
+    for (final zone in zones) {
+      if (zone.kind != AdoptiveZoneKind.cutout) continue;
+      if (!zone.bounds.overlaps(rect)) continue;
+      if (zone.bounds.center.dy <= midY) {
+        topClearance = math.max(topClearance, zone.bounds.bottom);
+      } else {
+        bottomClearance = math.max(
+          bottomClearance,
+          size.height - zone.bounds.top,
+        );
+      }
+    }
+
+    return AdoptiveStripMetrics(
+      side: side,
+      rect: rect,
+      topClearance: topClearance,
+      bottomClearance: bottomClearance,
+    );
   }
 
   /// Resolves [ScreenType] from a logical width and fold state.
@@ -265,6 +335,11 @@ class HardwareDetector {
       context,
       overrideStripEdge: overrideStripEdge,
     );
+    final stripMetrics = getStripMetrics(
+      context,
+      overrideSize: size,
+      hardwareZones: hardwareZones,
+    );
     final spanProfile = getSpanProfile(size);
     final screenType = resolveScreenType(size.width, hasFold: hasFold);
 
@@ -282,6 +357,7 @@ class HardwareDetector {
       splitRegions: splitRegions,
       hardwareZones: hardwareZones,
       stripEdge: stripEdge,
+      stripMetrics: stripMetrics,
       padding: padding,
       viewInsets: viewInsets,
     );

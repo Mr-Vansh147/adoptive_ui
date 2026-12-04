@@ -2,6 +2,14 @@
 
 All notable changes to `adoptive_ui` will be documented in this file.
 
+## 0.0.5
+
+* Added `CustomMultiChildLayout`-based `AdoptiveScaffold` with `navigationBuilder`, `AdoptiveNavigationPlacement`, RTL strip flipping, cutout clearances, and keyboard height reclamation.
+* Added `AdoptiveDialogRole` (`content`, `controls`) and `AdoptiveTargetPane.resolveAnchorPoint` for corner-anchored `showDialog`/`showModalBottomSheet` routes.
+* Added per-pane `MediaQuery` scoping and `unfoldedBuilder` to `AdoptiveTwoPane`.
+* Added Split View edge-fold filtering and landscape camera-cutout filtering in `HardwareDetector`.
+* Added `AdoptiveDebugTools` and `AdoptiveGeometryOverlay` for pose simulation and visual geometry inspection.
+
 ## 0.0.4
 
 * Added Swift Package Manager (`Package.swift`) support for iOS.

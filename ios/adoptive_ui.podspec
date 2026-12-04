@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'adoptive_ui'
-  s.version          = '0.0.4'
+  s.version          = '0.0.5'
   s.summary          = 'Adaptive Flutter UI utilities for phones, tablets and foldable devices.'
   s.description      = <<-DESC
 Adaptive Flutter UI utilities for phones, tablets and foldable devices.

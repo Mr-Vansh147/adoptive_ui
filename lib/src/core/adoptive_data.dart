@@ -44,6 +44,54 @@ enum AdoptiveStripEdge {
   trailing,
 }
 
+/// Physical side of the viewport occupied by a navigation strip.
+enum AdoptiveStripSide {
+  /// Strip runs along the left edge.
+  left,
+
+  /// Strip runs along the right edge.
+  right,
+}
+
+/// Geometry and cutout clearances for a side navigation strip.
+@immutable
+class AdoptiveStripMetrics {
+  /// Which physical edge the strip sits on.
+  final AdoptiveStripSide side;
+
+  /// Bounding rectangle of the strip in logical pixels.
+  final Rect rect;
+
+  /// Top clearance reserved for camera/status clusters inside the strip.
+  final double topClearance;
+
+  /// Bottom clearance reserved inside the strip.
+  final double bottomClearance;
+
+  const AdoptiveStripMetrics({
+    required this.side,
+    required this.rect,
+    this.topClearance = 0.0,
+    this.bottomClearance = 0.0,
+  });
+
+  /// Width of the strip in logical pixels.
+  double get width => rect.width;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AdoptiveStripMetrics &&
+        other.side == side &&
+        other.rect == rect &&
+        other.topClearance == topClearance &&
+        other.bottomClearance == bottomClearance;
+  }
+
+  @override
+  int get hashCode => Object.hash(side, rect, topClearance, bottomClearance);
+}
+
 /// Kind of hardware-occupied display zone.
 enum AdoptiveZoneKind {
   /// A hinge or fold seam that divides the viewport into distinct panes.
@@ -204,6 +252,9 @@ class AdoptiveMetrics {
   /// Side strip edge where system navigation or a camera/status cluster sits.
   final AdoptiveStripEdge stripEdge;
 
+  /// Geometry and clearances of the active side strip, if present.
+  final AdoptiveStripMetrics? stripMetrics;
+
   /// System safe-area padding (notches, status bar, navigation bar).
   final EdgeInsets padding;
 
@@ -224,6 +275,7 @@ class AdoptiveMetrics {
     required this.splitRegions,
     required this.hardwareZones,
     this.stripEdge = AdoptiveStripEdge.none,
+    this.stripMetrics,
     required this.padding,
     required this.viewInsets,
   });
@@ -254,6 +306,7 @@ class AdoptiveMetrics {
         other.splitRegions == splitRegions &&
         listEquals(other.hardwareZones, hardwareZones) &&
         other.stripEdge == stripEdge &&
+        other.stripMetrics == stripMetrics &&
         other.padding == padding &&
         other.viewInsets == viewInsets;
   }
@@ -273,6 +326,7 @@ class AdoptiveMetrics {
     splitRegions,
     Object.hashAll(hardwareZones),
     stripEdge,
+    stripMetrics,
     padding,
     viewInsets,
   );
