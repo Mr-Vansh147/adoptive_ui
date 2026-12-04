@@ -11,5 +11,6 @@ export 'src/widgets/adoptive_box.dart';
 export 'src/widgets/adoptive_app_bar.dart';
 export 'src/widgets/adoptive_scaffold.dart';
 export 'src/widgets/adoptive_two_pane.dart';
+export 'src/widgets/adoptive_builder.dart';
 
 export 'src/compat/dynamic_size_compat.dart';

@@ -17,18 +17,10 @@ extension AdoptiveNum on num {
   double get r => AdoptiveScaler.scaleFont(null, toDouble());
 
   /// Clamped responsive percentage of screen width (e.g., 50.sw = 50% width)
-  double get sw {
-    final view = WidgetsBinding.instance.platformDispatcher.views.first;
-    final screenW = view.physicalSize.width / view.devicePixelRatio;
-    return (toDouble() / 100) * screenW;
-  }
+  double get sw => (toDouble() / 100) * AdoptiveScaler.getScreenWidth();
 
   /// Clamped responsive percentage of screen height (e.g., 25.sh = 25% height)
-  double get sh {
-    final view = WidgetsBinding.instance.platformDispatcher.views.first;
-    final screenH = view.physicalSize.height / view.devicePixelRatio;
-    return (toDouble() / 100) * screenH;
-  }
+  double get sh => (toDouble() / 100) * AdoptiveScaler.getScreenHeight();
 
   /// Spacing shortcut for vertical gaps: `SizedBox(height: value.h)`
   Widget get verticalSpace => SizedBox(height: h);

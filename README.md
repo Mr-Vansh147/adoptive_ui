@@ -9,6 +9,7 @@
 Most responsive packages use **linear scaling** (e.g. `20 * screenH / 926`). On iPads, Surface Duos, or foldable outer screens, height shrinks by ~30%, making fonts and buttons microscopic.
 
 `adoptive_ui` solves this with:
+- 🌐 **100% All-Platform Support**: Works out of the box on Android, iOS, iPadOS, Web, macOS, Windows, and Linux with zero native/platform-specific setup.
 - 🛡️ **Smart Clamping**: Automatically protects scale factors (`0.85x – 1.25x`) so UI never shrinks or blows up.
 - 📐 **Fold & Hinge Aware**: Built-in detection for folds and cutouts using Flutter's native `displayFeatures`.
 - 📱 **Balanced Tablet Layouts**: Automatic max-width centering on tablets/iPads with optional full-stretch.
@@ -84,7 +85,20 @@ AdoptiveScaffold(
 );
 ```
 
-### 4. Foldable & Tablet Split-Pane (Master-Detail)
+### 4. Dynamic Responsive Builder
+For screens that need entirely different layouts when rotating or resizing on desktop/web:
+```dart
+AdoptiveBuilder(
+  builder: (context, screenType, isTablet) {
+    if (isTablet) {
+      return const TabletDashboard();
+    }
+    return const MobileDashboard();
+  },
+);
+```
+
+### 5. Foldable & Tablet Split-Pane (Master-Detail)
 ```dart
 AdoptiveTwoPane(
   breakpoint: 600,
@@ -93,7 +107,7 @@ AdoptiveTwoPane(
 );
 ```
 
-### 5. Context Helpers
+### 6. Context Helpers
 ```dart
 context.isPhone      // true if compact screen
 context.isTablet     // true if tablet / wide screen
@@ -102,7 +116,7 @@ context.isSpanned    // true if app spans across dual screens
 context.adaptivePadding() // insets respecting cutouts & minimum margins
 ```
 
-### 6. Drop-in Migration (Old Codebases)
+### 7. Drop-in Migration (Old Codebases)
 Keep legacy `size.height()` calls without refactoring hundreds of files:
 ```dart
 // In your constants file:
@@ -127,6 +141,19 @@ AdoptiveScaler.init(
   defaultMaxContentWidth: 580.0,
 );
 ```
+
+---
+
+## Platform Support
+
+| Platform | Supported | Notes |
+| :--- | :---: | :--- |
+| **Android** | ✅ | Phones, Tablets, Foldables (Galaxy Fold, Pixel Fold, Surface Duo) |
+| **iOS / iPadOS** | ✅ | iPhones, iPads (with multitasking/Stage Manager support) |
+| **Web** | ✅ | Chrome, Safari, Edge, Firefox (responsive browser resizing) |
+| **macOS** | ✅ | Native desktop window scaling |
+| **Windows** | ✅ | Native desktop window scaling |
+| **Linux** | ✅ | Native desktop window scaling |
 
 ---
 

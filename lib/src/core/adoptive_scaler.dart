@@ -56,6 +56,20 @@ class AdoptiveScaler {
     maxContentWidth = defaultMaxContentWidth;
   }
 
+  /// Resolves the active screen size safely across mobile, desktop, and web views.
+  static Size _getScreenSize(BuildContext? context) {
+    if (context != null) {
+      return MediaQuery.sizeOf(context);
+    }
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    if (views.isNotEmpty) {
+      final view = views.first;
+      final ratio = view.devicePixelRatio > 0 ? view.devicePixelRatio : 1.0;
+      return view.physicalSize / ratio;
+    }
+    return designSize;
+  }
+
   /// Calculates dynamic height with user-overrideable clamping bounds.
   static double scaleHeight(
     BuildContext? context,
@@ -66,15 +80,8 @@ class AdoptiveScaler {
     final effectiveMin = minScale ?? minHeightScale;
     final effectiveMax = maxScale ?? maxHeightScale;
 
-    final double screenH;
-    if (context != null) {
-      screenH = MediaQuery.sizeOf(context).height;
-    } else {
-      final view = WidgetsBinding.instance.platformDispatcher.views.first;
-      screenH = view.physicalSize.height / view.devicePixelRatio;
-    }
-
-    final rawFactor = screenH / designSize.height;
+    final screenSize = _getScreenSize(context);
+    final rawFactor = screenSize.height / designSize.height;
     final safeFactor = rawFactor.clamp(effectiveMin, effectiveMax);
     return value * safeFactor;
   }
@@ -89,15 +96,8 @@ class AdoptiveScaler {
     final effectiveMin = minScale ?? minWidthScale;
     final effectiveMax = maxScale ?? maxWidthScale;
 
-    final double screenW;
-    if (context != null) {
-      screenW = MediaQuery.sizeOf(context).width;
-    } else {
-      final view = WidgetsBinding.instance.platformDispatcher.views.first;
-      screenW = view.physicalSize.width / view.devicePixelRatio;
-    }
-
-    final rawFactor = screenW / designSize.width;
+    final screenSize = _getScreenSize(context);
+    final rawFactor = screenSize.width / designSize.width;
     final safeFactor = rawFactor.clamp(effectiveMin, effectiveMax);
     return value * safeFactor;
   }
@@ -112,16 +112,16 @@ class AdoptiveScaler {
     final effectiveMin = minScale ?? minFontScale;
     final effectiveMax = maxScale ?? maxFontScale;
 
-    final double shortest;
-    if (context != null) {
-      final size = MediaQuery.sizeOf(context);
-      shortest = math.min(size.width, size.height);
-    } else {
-      final view = WidgetsBinding.instance.platformDispatcher.views.first;
-      shortest = view.physicalSize.shortestSide / view.devicePixelRatio;
-    }
+    final screenSize = _getScreenSize(context);
+    final shortest = math.min(screenSize.width, screenSize.height);
 
     final factor = (shortest / designSize.width).clamp(effectiveMin, effectiveMax);
     return fontSize * factor;
   }
+
+  /// Resolves active screen width safely.
+  static double getScreenWidth([BuildContext? context]) => _getScreenSize(context).width;
+
+  /// Resolves active screen height safely.
+  static double getScreenHeight([BuildContext? context]) => _getScreenSize(context).height;
 }

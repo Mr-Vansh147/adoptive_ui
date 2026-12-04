@@ -39,7 +39,6 @@ void main() {
       ),
     );
 
-    // When allowStretch is true, no ConstrainedBox clamp is applied
     expect(find.byType(ConstrainedBox), findsNothing);
   });
 
@@ -57,6 +56,22 @@ void main() {
     );
 
     expect(find.byType(ConstrainedBox), findsWidgets);
+  });
+
+  testWidgets('AdoptiveBuilder adapts to layout changes', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AdoptiveBuilder(
+            builder: (context, screenType, isTablet) {
+              return Text('Device: ${screenType.name}, isTablet: $isTablet');
+            },
+          ),
+        ),
+      ),
+    );
+
+    expect(find.textContaining('Device:'), findsOneWidget);
   });
 
   testWidgets('AdoptiveContext responsive selector works correctly', (tester) async {
