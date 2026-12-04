@@ -60,11 +60,44 @@ extension AdoptiveContext on BuildContext {
   /// Whether horizontal span tier is [AdoptiveSpanTier.wide].
   bool get isHorizontalWide => spanProfile.isHorizontalWide;
 
+  /// Current [AdoptiveConfig] from the nearest [AdoptiveScope] (or defaults).
+  AdoptiveConfig get adoptiveConfig => AdoptiveScope.configOf(this);
+
   /// Whether current screen qualifies as a tablet / large screen.
-  bool get isTablet => screenWidth >= HardwareDetector.compactBreakpoint;
+  bool get isTablet => screenWidth >= adoptiveConfig.compactBreakpoint;
 
   /// Whether current screen is a compact phone screen.
-  bool get isPhone => screenWidth < HardwareDetector.compactBreakpoint;
+  bool get isPhone => screenWidth < adoptiveConfig.compactBreakpoint;
+
+  /// Whether current screen qualifies as a desktop / ultra-wide screen.
+  bool get isDesktop => screenWidth >= adoptiveConfig.expandedBreakpoint;
+
+  /// Whether the viewport is currently in landscape orientation.
+  bool get isLandscape =>
+      (AdoptiveScope.maybeOf(
+            this,
+            aspect: AdoptiveAspect.orientation,
+          )?.orientation ??
+          MediaQuery.orientationOf(this)) ==
+      Orientation.landscape;
+
+  /// Whether the viewport is currently in portrait orientation.
+  bool get isPortrait => !isLandscape;
+
+  /// Returns a dynamic grid column count based on the current width and [adoptiveConfig].
+  int gridColumns({
+    int compact = 1,
+    int medium = 2,
+    int expanded = 3,
+    int desktop = 4,
+  }) {
+    final config = adoptiveConfig;
+    final w = screenWidth;
+    if (w < config.compactBreakpoint) return compact;
+    if (w < config.mediumBreakpoint) return medium;
+    if (w < config.expandedBreakpoint) return expanded;
+    return desktop;
+  }
 
   /// Whether device has an active physical hinge or fold crease.
   bool get hasFold =>
@@ -115,8 +148,9 @@ extension AdoptiveContext on BuildContext {
     final padding =
         AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.insets)?.padding ??
         MediaQuery.paddingOf(this);
-    final minH = minHorizontal ?? 16.0;
-    final minV = minVertical ?? 0.0;
+    final config = adoptiveConfig;
+    final minH = minHorizontal ?? config.minHorizontalPadding;
+    final minV = minVertical ?? config.minVerticalPadding;
 
     return EdgeInsets.only(
       left: math.max(padding.left, minH),

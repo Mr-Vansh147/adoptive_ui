@@ -210,9 +210,117 @@ class AdoptiveSplitRegions {
   int get hashCode => Object.hash(leading, trailing, seam, axis);
 }
 
+/// Developer-configurable breakpoints, padding defaults, and strip thresholds
+/// for [AdoptiveScope] and [HardwareDetector].
+@immutable
+class AdoptiveConfig {
+  /// Width threshold separating compact phones from medium/tablet layouts.
+  final double compactBreakpoint;
+
+  /// Width threshold separating medium from expanded layouts.
+  final double mediumBreakpoint;
+
+  /// Width threshold for large desktop/ultra-wide layouts.
+  final double expandedBreakpoint;
+
+  /// Default maximum readable width for [AdoptiveContentFrame].
+  final double maxContentWidth;
+
+  /// Default width for a side navigation strip when no OS room is reserved.
+  final double defaultVerticalBarWidth;
+
+  /// Minimum horizontal `viewPadding` to treat as a side navigation strip.
+  final double minStripExtent;
+
+  /// Maximum top `viewPadding` allowed when inferring a side strip.
+  final double maxStripTopInset;
+
+  /// Minimum horizontal padding used by `adaptivePadding` and `AdoptiveSafeArea`.
+  final double minHorizontalPadding;
+
+  /// Minimum vertical padding used by `adaptivePadding` and `AdoptiveSafeArea`.
+  final double minVerticalPadding;
+
+  /// Default gutter width between unfolded panes in [AdoptiveTwoPane].
+  final double defaultGutterWidth;
+
+  const AdoptiveConfig({
+    this.compactBreakpoint = 600.0,
+    this.mediumBreakpoint = 840.0,
+    this.expandedBreakpoint = 1200.0,
+    this.maxContentWidth = 760.0,
+    this.defaultVerticalBarWidth = 84.0,
+    this.minStripExtent = 60.0,
+    this.maxStripTopInset = 44.0,
+    this.minHorizontalPadding = 16.0,
+    this.minVerticalPadding = 0.0,
+    this.defaultGutterWidth = 16.0,
+  });
+
+  AdoptiveConfig copyWith({
+    double? compactBreakpoint,
+    double? mediumBreakpoint,
+    double? expandedBreakpoint,
+    double? maxContentWidth,
+    double? defaultVerticalBarWidth,
+    double? minStripExtent,
+    double? maxStripTopInset,
+    double? minHorizontalPadding,
+    double? minVerticalPadding,
+    double? defaultGutterWidth,
+  }) {
+    return AdoptiveConfig(
+      compactBreakpoint: compactBreakpoint ?? this.compactBreakpoint,
+      mediumBreakpoint: mediumBreakpoint ?? this.mediumBreakpoint,
+      expandedBreakpoint: expandedBreakpoint ?? this.expandedBreakpoint,
+      maxContentWidth: maxContentWidth ?? this.maxContentWidth,
+      defaultVerticalBarWidth:
+          defaultVerticalBarWidth ?? this.defaultVerticalBarWidth,
+      minStripExtent: minStripExtent ?? this.minStripExtent,
+      maxStripTopInset: maxStripTopInset ?? this.maxStripTopInset,
+      minHorizontalPadding: minHorizontalPadding ?? this.minHorizontalPadding,
+      minVerticalPadding: minVerticalPadding ?? this.minVerticalPadding,
+      defaultGutterWidth: defaultGutterWidth ?? this.defaultGutterWidth,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AdoptiveConfig &&
+        other.compactBreakpoint == compactBreakpoint &&
+        other.mediumBreakpoint == mediumBreakpoint &&
+        other.expandedBreakpoint == expandedBreakpoint &&
+        other.maxContentWidth == maxContentWidth &&
+        other.defaultVerticalBarWidth == defaultVerticalBarWidth &&
+        other.minStripExtent == minStripExtent &&
+        other.maxStripTopInset == maxStripTopInset &&
+        other.minHorizontalPadding == minHorizontalPadding &&
+        other.minVerticalPadding == minVerticalPadding &&
+        other.defaultGutterWidth == defaultGutterWidth;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    compactBreakpoint,
+    mediumBreakpoint,
+    expandedBreakpoint,
+    maxContentWidth,
+    defaultVerticalBarWidth,
+    minStripExtent,
+    maxStripTopInset,
+    minHorizontalPadding,
+    minVerticalPadding,
+    defaultGutterWidth,
+  );
+}
+
 /// Immutable snapshot of responsive, fold, posture, and inset metrics.
 @immutable
 class AdoptiveMetrics {
+  /// Active configuration used to compute these metrics.
+  final AdoptiveConfig config;
+
   /// Logical window size.
   final Size size;
 
@@ -262,6 +370,7 @@ class AdoptiveMetrics {
   final EdgeInsets viewInsets;
 
   const AdoptiveMetrics({
+    this.config = const AdoptiveConfig(),
     required this.size,
     required this.screenType,
     required this.spanProfile,
@@ -289,10 +398,34 @@ class AdoptiveMetrics {
   /// Convenience getter for half-open tabletop or book postures.
   bool get isHalfOpen => posture == AdoptivePosture.halfOpen;
 
+  /// Convenience getter for landscape windows.
+  bool get isLandscape => orientation == Orientation.landscape;
+
+  /// Convenience getter for portrait windows.
+  bool get isPortrait => orientation == Orientation.portrait;
+
+  /// Convenience getter for large desktop/ultra-wide windows.
+  bool get isDesktop => size.width >= config.expandedBreakpoint;
+
+  /// Returns a dynamic grid column count based on [size.width] and [config].
+  int gridColumns({
+    int compact = 1,
+    int medium = 2,
+    int expanded = 3,
+    int desktop = 4,
+  }) {
+    final w = size.width;
+    if (w < config.compactBreakpoint) return compact;
+    if (w < config.mediumBreakpoint) return medium;
+    if (w < config.expandedBreakpoint) return expanded;
+    return desktop;
+  }
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is AdoptiveMetrics &&
+        other.config == config &&
         other.size == size &&
         other.screenType == screenType &&
         other.spanProfile == spanProfile &&
@@ -313,6 +446,7 @@ class AdoptiveMetrics {
 
   @override
   int get hashCode => Object.hash(
+    config,
     size,
     screenType,
     spanProfile,

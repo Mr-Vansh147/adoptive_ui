@@ -10,6 +10,7 @@ export 'src/extensions/num_extension.dart';
 
 export 'src/widgets/adoptive_anchor.dart';
 export 'src/widgets/adoptive_builder.dart';
+export 'src/widgets/adoptive_content_frame.dart';
 export 'src/widgets/adoptive_safe_area.dart';
 export 'src/widgets/adoptive_scaffold.dart';
 export 'src/widgets/adoptive_two_pane.dart';

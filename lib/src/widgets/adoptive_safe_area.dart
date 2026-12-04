@@ -52,8 +52,9 @@ class AdoptiveSafeArea extends StatelessWidget {
         )?.padding ??
         MediaQuery.paddingOf(context);
 
-    final defaultH = minHorizontalPadding ?? 16.0;
-    final defaultV = minVerticalPadding ?? 0.0;
+    final config = AdoptiveScope.configOf(context);
+    final defaultH = minHorizontalPadding ?? config.minHorizontalPadding;
+    final defaultV = minVerticalPadding ?? config.minVerticalPadding;
 
     final reqLeft = minLeft ?? defaultH;
     final reqRight = minRight ?? defaultH;
