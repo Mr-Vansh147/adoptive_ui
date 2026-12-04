@@ -16,7 +16,7 @@ Or add it to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  adoptive_ui: ^0.0.8
+  adoptive_ui: ^0.0.9
 ```
 
 ### 2. Platform notes
@@ -39,6 +39,20 @@ import 'package:flutter/material.dart';
 void main() {
   runApp(const AdoptiveScope(child: MyApp()));
 }
+```
+
+Optionally override any breakpoint, padding, or strip threshold dynamically via `AdoptiveConfig`:
+
+```dart
+AdoptiveScope(
+  config: const AdoptiveConfig(
+    compactBreakpoint: 600,
+    mediumBreakpoint: 840,
+    expandedBreakpoint: 1200,
+    maxContentWidth: 760,
+  ),
+  child: const MyApp(),
+);
 ```
 
 ### Step 2: Adaptive navigation (`AdoptiveScaffold`)
@@ -132,16 +146,25 @@ AdoptiveKeyboardGuard(
 ### Step 6: Context helpers & selective rebuilds
 
 ```dart
-// Responsive value selector
+// Responsive value selector & grid columns
 final columns = context.responsive<int>(compact: 1, medium: 2, expanded: 3);
+final gridCols = context.gridColumns(compact: 1, medium: 2, expanded: 3, desktop: 4);
 
 // Granular checks
 context.isPhone;
 context.isTablet;
+context.isDesktop;
+context.isLandscape;
+context.isPortrait;
 context.hasFold;
 context.foldAxis;    // AdoptiveFoldAxis.none / vertical / horizontal
 context.foldPosture; // AdoptivePosture.open / halfOpen / closed / unknown
 context.stripEdge;   // AdoptiveStripEdge.none / leading / trailing
+
+// Centered max-width content frame
+AdoptiveContentFrame(
+  child: const MyForm(),
+);
 
 // Rebuild only when specific AdoptiveAspects change
 AdoptiveMetricsBuilder(
@@ -151,9 +174,9 @@ AdoptiveMetricsBuilder(
 );
 ```
 
-### Step 7: Clamped responsive sizing (`.h`, `.w`, `.sp`, `.r`)
+### Step 7: Clamped orientation-independent sizing (`.h`, `.w`, `.sp`, `.r`)
 
-Works out of the box with built-in defaults (`Size(428, 926)`, `0.85x – 1.25x` clamps), or customize optionally via `AdoptiveScaler.init(...)`:
+Uses `shortestSide` scaling by default (`Size(428, 926)`, `0.85x – 1.25x` clamps) so portrait and landscape stay consistent out of the box, or customize optionally via `AdoptiveScaler.init(...)`:
 
 ```dart
 Text('Title', style: TextStyle(fontSize: 18.sp));

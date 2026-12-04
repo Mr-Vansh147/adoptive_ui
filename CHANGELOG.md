@@ -2,6 +2,13 @@
 
 All notable changes to `adoptive_ui` will be documented in this file.
 
+## 0.0.9
+
+* Added `AdoptiveConfig` (customizable via `AdoptiveScope(config: ...)`) so breakpoints, `maxContentWidth`, strip thresholds, gutters, and default paddings are fully dynamic with zero static lock-in.
+* Updated `AdoptiveScaler` to use orientation-independent `shortestSide` scaling by default (`orientationIndependent = true`).
+* Added `AdoptiveContentFrame` for centered max-width framing on tablets, foldables, and desktops.
+* Added `isLandscape`, `isPortrait`, `isDesktop`, `adoptiveConfig`, and `gridColumns(...)` helpers to `AdoptiveContext` and `AdoptiveMetrics`.
+
 ## 0.0.8
 
 * Maintenance release bump for `adoptive_ui`.
