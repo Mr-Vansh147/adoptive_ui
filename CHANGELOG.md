@@ -2,6 +2,11 @@
 
 All notable changes to `adoptive_ui` will be documented in this file.
 
+## 0.0.4
+
+* Added Swift Package Manager (`Package.swift`) support for iOS.
+* Declared all 6 Flutter platforms (`android`, `ios`, `linux`, `macos`, `web`, `windows`) for 20/20 platform support.
+
 ## 0.0.3
 
 * Added native iOS fold, hinge, and side-strip bridge (`AdoptiveUiPlugin`) integrated into `AdoptiveScope`.

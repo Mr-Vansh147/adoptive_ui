@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'adoptive_ui'
-  s.version          = '0.0.3'
+  s.version          = '0.0.4'
   s.summary          = 'Adaptive Flutter UI utilities for phones, tablets and foldable devices.'
   s.description      = <<-DESC
 Adaptive Flutter UI utilities for phones, tablets and foldable devices.
@@ -9,7 +9,7 @@ Adaptive Flutter UI utilities for phones, tablets and foldable devices.
   s.license          = { :file => '../LICENSE' }
   s.author           = { 'Vansh Jariwala' => 'vansh147jariwala@gmail.com' }
   s.source           = { :path => '.' }
-  s.source_files = 'Classes/**/*'
+  s.source_files = 'adoptive_ui/Sources/adoptive_ui/**/*.swift'
   s.dependency 'Flutter'
   s.platform = :ios, '12.0'
 

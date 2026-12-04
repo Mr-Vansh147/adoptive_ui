@@ -1,6 +1,6 @@
 name: adoptive_ui
 description: Adaptive Flutter UI utilities for phones, tablets and foldable devices.
-version: 0.0.3
+version: 0.0.4
 repository: https://github.com/Mr-Vansh147/adoptive_ui
 issue_tracker: https://github.com/Mr-Vansh147/adoptive_ui/issues
 
@@ -11,6 +11,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:
@@ -20,5 +22,16 @@ dev_dependencies:
 flutter:
   plugin:
     platforms:
+      android:
+        dartPluginClass: AdoptiveUiFallback
       ios:
         pluginClass: AdoptiveUiPlugin
+      linux:
+        dartPluginClass: AdoptiveUiFallback
+      macos:
+        dartPluginClass: AdoptiveUiFallback
+      web:
+        pluginClass: AdoptiveUiWeb
+        fileName: src/core/adoptive_web_plugin.dart
+      windows:
+        dartPluginClass: AdoptiveUiFallback
