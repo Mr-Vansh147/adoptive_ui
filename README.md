@@ -1,16 +1,16 @@
 # adoptive_ui
 
-Adaptive Flutter layouts, clamped responsive scaling, and foldable/dual-display support for phones, tablets, desktops, and foldables — with zero required configuration.
+Adaptive Flutter layouts, iPhone Duo native bridge, and foldable/dual-display support for phones, tablets, desktops, and foldables.
 
 ---
 
 ## Highlights
 
-- **Zero-Config Defaults**: Works out of the box across iOS, Android, iPad, and foldables with clamped scaling (`0.85x – 1.25x`) and `600 / 840` breakpoints.
-- **Selective Rebuilds**: `AdoptiveScope` (`InheritedModel`) rebuilds widgets only when the specific `AdoptiveAspect` they read changes.
-- **State Preservation**: `AdoptiveScaffold` and `AdoptiveTwoPane` keep scroll positions, text inputs, and controllers intact across fold, unfold, and rotation changes.
-- **Seam & Cutout Aware**: Automatically splits along vertical or horizontal hinges, prevents double safe-area insets, isolates virtual keyboards to the lower pane, and keeps dialogs inside a single pane.
-- **Pose Simulation**: Test fold postures and seam angles on any device with `AdoptiveLayoutController`.
+- **iOS Native Bridge & Android `DisplayFeature` Support**: `AdoptiveScope` bridges iPhone Duo hinge state, reserved regions, and vertical bar edge into Flutter's `MediaQuery` and caches `AdoptiveMetrics` via `InheritedModel` so widgets only rebuild for the `AdoptiveAspect`s they read.
+- **Posture-Accurate Fold Geometry**: Only emits an active fold division when the hinge is `partiallyOpen` (or an active unknown division), keeping dialogs centered on flat or closed screens.
+- **Side-Strip & State-Preserving Scaffold**: `AdoptiveScaffold` moves navigation cleanly into the Duo side strip or side rail while preserving `body` state, cutout clearances, RTL directionality, and keyboard height reclamation.
+- **Window-Origin Split View**: `AdoptiveTwoPane` tracks its window origin across scrolls and route transitions, splits across vertical/horizontal hinges, and isolates `MediaQuery` padding, `viewInsets`, and `displayFeatures` per pane.
+- **Fold-Aware Dialogs & Overlays**: `AdoptiveDialogRole`, `AdoptiveTargetPane`, `AdoptivePaneOverlay`, and `showAdoptivePaneDialog` keep modals and overlays inside a single unobstructed pane.
 
 ---
 
@@ -20,11 +20,11 @@ Adaptive Flutter layouts, clamped responsive scaling, and foldable/dual-display 
 flutter pub add adoptive_ui
 ```
 
-Wrap your app in `AdoptiveScope` (optional, recommended for granular rebuilds and pose simulation):
+Wrap your root widget in `AdoptiveScope`:
 
 ```dart
-import 'package:flutter/material.dart';
 import 'package:adoptive_ui/adoptive_ui.dart';
+import 'package:flutter/material.dart';
 
 void main() {
   runApp(const AdoptiveScope(child: MyApp()));
@@ -35,13 +35,21 @@ void main() {
 
 ## Usage
 
-### Adaptive Navigation (`AdoptiveScaffold`)
-
-Automatically shifts `navigationDestinations` from a bottom `NavigationBar` on phones to a side `NavigationRail` on tablets and unfolded screens while preserving `body` state:
+### Side-Strip & Adaptive Navigation (`AdoptiveScaffold`)
 
 ```dart
 AdoptiveScaffold(
-  appBar: AdoptiveAppBar(title: Text('Home', style: TextStyle(fontSize: 18.sp))),
+  navigationBuilder: (context, placement) => MyNavBar(
+    axis: placement.axis, // Axis.horizontal at bottom, Axis.vertical in strip
+  ),
+  body: const FeedPage(),
+);
+```
+
+Or use Material 3 `navigationDestinations`:
+
+```dart
+AdoptiveScaffold(
   selectedIndex: _index,
   onDestinationSelected: (i) => setState(() => _index = i),
   navigationDestinations: const [
@@ -54,8 +62,6 @@ AdoptiveScaffold(
 
 ### Split Layouts (`AdoptiveTwoPane`)
 
-Splits automatically at physical hinges (vertical or horizontal) or adapts by breakpoint — no ratio required:
-
 ```dart
 AdoptiveTwoPane(
   primary: const ListPane(),
@@ -63,81 +69,36 @@ AdoptiveTwoPane(
 );
 ```
 
-### Pane-Scoped Dialogs & Overlays
-
-Keep dialogs and floating controls inside a single unobstructed pane:
+### Fold-Aware Dialogs & Overlays
 
 ```dart
+// Using Flutter's showDialog with AdoptiveDialogRole
+showDialog<void>(
+  context: context,
+  anchorPoint: AdoptiveDialogRole.content.resolvePoint(context),
+  builder: (context) => const AlertDialog(title: Text('Confirm')),
+);
+
+// Or using showAdoptivePaneDialog / AdoptivePaneOverlay
 showAdoptivePaneDialog<void>(
   context: context,
-  pane: AdoptiveTargetPane.auto, // .auto, .leading, or .trailing
+  pane: AdoptiveTargetPane.auto,
   builder: (context) => const AlertDialog(title: Text('Single-Pane Dialog')),
 );
-
-AdoptivePaneOverlay(
-  pane: AdoptiveTargetPane.trailing,
-  alignment: Alignment.bottomCenter,
-  child: const PlaybackBar(),
-);
 ```
 
-### Safe Area & Keyboard Isolation
+### Context Helpers & Aspect-Filtered Builder
 
 ```dart
-AdoptiveSafeArea(
-  child: const MainContent(), // Consumes applied padding to prevent double insets
-);
-
-AdoptiveKeyboardGuard(
-  pane: AdoptiveInsetPane.leading, // Keeps upper pane unobstructed on horizontal folds
-  child: const TopPane(),
-);
-```
-
-### Responsive Sizing, Context Helpers & Builders
-
-```dart
-// Clamped units & spacing
-Text('Title', style: TextStyle(fontSize: 18.sp));
-16.verticalSpace;
-12.horizontalSpace;
-Container(width: 50.sw, height: 25.sh);
-
-// Context selectors & fold queries
-final cols = context.responsive<int>(compact: 1, medium: 2, expanded: 3);
 context.isTablet;
 context.hasFold;
 context.foldAxis;     // AdoptiveFoldAxis.none / vertical / horizontal
 context.foldPosture;  // AdoptivePosture.open / halfOpen / closed / unknown
+context.stripEdge;    // AdoptiveStripEdge.none / leading / trailing
 
-// Aspect-filtered builder
 AdoptiveMetricsBuilder(
   aspects: const {AdoptiveAspect.fold, AdoptiveAspect.posture},
-  builder: (context, metrics) => metrics.isHalfOpen ? TabletopView() : NormalView(),
-);
-```
-
-### Pose Simulation (Testing)
-
-```dart
-final controller = AdoptiveLayoutController(initialSeamAngle: 110.0);
-
-AdoptiveScope(
-  controller: controller,
-  overrideSize: const Size(800, 840),
-  child: const MyApp(),
-);
-```
-
-### Optional Global Customization
-
-Only needed if you want to override the built-in defaults:
-
-```dart
-AdoptiveScaler.init(
-  design: const Size(428, 926),
-  defaultCompactBreakpoint: 600.0,
-  defaultExpandedBreakpoint: 840.0,
-  defaultMaxContentWidth: 580.0,
+  builder: (context, metrics) =>
+      metrics.isHalfOpen ? const TabletopView() : const NormalView(),
 );
 ```

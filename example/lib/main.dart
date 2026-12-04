@@ -1,17 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:adoptive_ui/adoptive_ui.dart';
+import 'package:flutter/material.dart';
 
 void main() {
-  AdoptiveScaler.init(
-    design: const Size(428, 926),
-    defaultMinMargin: 16.0,
-    defaultMinHorizontalPadding: 16.0,
-    defaultMinVerticalPadding: 0.0,
-    defaultCompactBreakpoint: 600.0,
-    defaultExpandedBreakpoint: 840.0,
-    defaultMaxContentWidth: 580.0,
-  );
-  runApp(const MyApp());
+  runApp(const AdoptiveScope(child: MyApp()));
 }
 
 class MyApp extends StatelessWidget {
@@ -41,6 +32,7 @@ class StudentTrackingDetailView extends StatefulWidget {
 
 class _StudentTrackingDetailViewState extends State<StudentTrackingDetailView> {
   int selectedStudentIndex = 0;
+  int selectedTabIndex = 0;
 
   void _onSelectStudent(int index) {
     setState(() {
@@ -51,12 +43,7 @@ class _StudentTrackingDetailViewState extends State<StudentTrackingDetailView> {
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => Scaffold(
-            appBar: AdoptiveAppBar(
-              title: Text(
-                'Student #${selectedStudentIndex + 101}',
-                style: TextStyle(fontSize: 18.sp),
-              ),
-            ),
+            appBar: AppBar(title: Text('Student #${selectedStudentIndex + 101}')),
             body: SafeArea(
               child: StudentDetailPane(studentIndex: selectedStudentIndex),
             ),
@@ -70,17 +57,34 @@ class _StudentTrackingDetailViewState extends State<StudentTrackingDetailView> {
   Widget build(BuildContext context) {
     return AdoptiveScaffold(
       wrapWithSafeArea: false,
-      appBar: AdoptiveAppBar(
-        title: Text('Student Tracking', style: TextStyle(fontSize: 18.sp)),
+      selectedIndex: selectedTabIndex,
+      onDestinationSelected: (index) => setState(() => selectedTabIndex = index),
+      navigationDestinations: const [
+        NavigationDestination(icon: Icon(Icons.people), label: 'Students'),
+        NavigationDestination(icon: Icon(Icons.analytics), label: 'Summary'),
+      ],
+      appBar: AppBar(
+        title: const Text('Student Tracking'),
         actions: [
           IconButton(
             icon: const Icon(Icons.info_outline),
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
+              showAdoptivePaneDialog<void>(
+                context: context,
+                pane: AdoptiveTargetPane.auto,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Device Metrics'),
                   content: Text(
-                    'Device: ${context.screenType.name} (Tablet: ${context.isTablet}, Fold: ${context.hasFold})',
+                    'Screen: ${context.screenType.name}\n'
+                    'Posture: ${context.foldPosture.name}\n'
+                    'Has Fold: ${context.hasFold}',
                   ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text('Close'),
+                    ),
+                  ],
                 ),
               );
             },
@@ -90,7 +94,6 @@ class _StudentTrackingDetailViewState extends State<StudentTrackingDetailView> {
       body: SafeArea(
         top: false,
         child: AdoptiveTwoPane(
-          breakpoint: AdoptiveScaler.compactBreakpoint,
           primary: StudentListPane(
             selectedIndex: selectedStudentIndex,
             onSelect: _onSelectStudent,
@@ -117,20 +120,21 @@ class StudentListPane extends StatelessWidget {
     final isDualOrTablet = context.isTablet || context.hasFold;
 
     return ListView.separated(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       itemCount: 8,
-      separatorBuilder: (_, _) => 10.verticalSpace,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final isSelected = isDualOrTablet && (index == selectedIndex);
 
         return Card(
           elevation: isSelected ? 3 : 1,
           color: isSelected
-              ? Theme.of(context).colorScheme.primaryContainer
-                    .withValues(alpha: 0.5)
+              ? Theme.of(
+                  context,
+                ).colorScheme.primaryContainer.withValues(alpha: 0.5)
               : null,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12.r),
+            borderRadius: BorderRadius.circular(12),
             side: isSelected
                 ? BorderSide(
                     color: Theme.of(context).colorScheme.primary,
@@ -141,25 +145,22 @@ class StudentListPane extends StatelessWidget {
           child: ListTile(
             onTap: () => onSelect(index),
             leading: CircleAvatar(
-              radius: 20.r,
+              radius: 20,
               backgroundColor: isSelected
                   ? Theme.of(context).colorScheme.primary
                   : Theme.of(context).colorScheme.surfaceContainerHighest,
               foregroundColor: isSelected ? Colors.white : null,
-              child: Text('${index + 1}', style: TextStyle(fontSize: 14.sp)),
+              child: Text('${index + 1}'),
             ),
             title: Text(
               'Student #${index + 101}',
               style: TextStyle(
-                fontSize: 15.sp,
+                fontSize: 15,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
               ),
             ),
-            subtitle: Text(
-              'Grade 10 - Section A',
-              style: TextStyle(fontSize: 12.sp),
-            ),
-            trailing: Icon(Icons.chevron_right, size: 20.r),
+            subtitle: const Text('Grade 10 - Section A'),
+            trailing: const Icon(Icons.chevron_right, size: 20),
           ),
         );
       },
@@ -174,95 +175,40 @@ class StudentDetailPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AdoptiveBox(
-      maxContentWidth: 580,
-      child: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 16.h),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: EdgeInsets.all(16.r),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(16.r),
-              ),
-              child: Row(
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Student #${studentIndex + 101} Details',
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    radius: 28.r,
-                    child: Icon(Icons.person, size: 28.r),
+                  const Text(
+                    'Attendance',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
-                  16.horizontalSpace,
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Student #${studentIndex + 101}',
-                          style: TextStyle(
-                            fontSize: 18.sp,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        4.verticalSpace,
-                        Text(
-                          'Enrolled: Fall 2026',
-                          style: TextStyle(fontSize: 13.sp),
-                        ),
-                      ],
-                    ),
+                  const SizedBox(height: 8),
+                  LinearProgressIndicator(
+                    value: 0.85,
+                    minHeight: 8,
+                    borderRadius: BorderRadius.circular(4),
                   ),
+                  const SizedBox(height: 8),
+                  const Text('92% Present this semester'),
                 ],
               ),
             ),
-            24.verticalSpace,
-            Text(
-              'Performance Summary',
-              style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.bold),
-            ),
-            12.verticalSpace,
-            Card(
-              child: Padding(
-                padding: EdgeInsets.all(16.r),
-                child: Column(
-                  children: [
-                    _MetricRow(label: 'Attendance Rate', value: '96.4%'),
-                    Divider(height: 20.h),
-                    _MetricRow(label: 'GPA', value: '3.85 / 4.0'),
-                    Divider(height: 20.h),
-                    _MetricRow(
-                      label: 'Assignments Completed',
-                      value: '42 / 44',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
-    );
-  }
-}
-
-class _MetricRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _MetricRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: TextStyle(fontSize: 14.sp)),
-        Text(
-          value,
-          style: TextStyle(fontSize: 14.sp, fontWeight: FontWeight.bold),
-        ),
-      ],
     );
   }
 }

@@ -1,16 +1,24 @@
 import Flutter
 import UIKit
 
-/// Native iOS bridge for reading foldable display features, hinge posture/angle,
-/// and side-strip geometry when available on foldable iOS hardware/simulators.
-public class AdoptiveUiPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
+/// Native iOS bridge for reading iPhone Duo hinge state, reserved regions,
+/// and vertical bar edge, streaming updates over `adoptive_ui/display_events`.
+public final class AdoptiveUiPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   private var eventSink: FlutterEventSink?
   private weak var observedView: UIView?
   private var observerView: _AdoptiveLayoutObserverView?
-  private var lastPayloadHash: Int = 0
+  private var attachRetryWorkItem: DispatchWorkItem?
+  private var lastPayloadKey: String = ""
+
+  #if compiler(>=6.4)
+  private var hingeInteractionStorage: AnyObject?
+  private var currentHingeStatus: String = "unknown"
+  private var currentHingeAngle: Double?
+  #endif
 
   public static func register(with registrar: FlutterPluginRegistrar) {
     let instance = AdoptiveUiPlugin()
+
     let methodChannel = FlutterMethodChannel(
       name: "adoptive_ui/display_methods",
       binaryMessenger: registrar.messenger()
@@ -27,7 +35,7 @@ public class AdoptiveUiPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "getDisplayMetrics":
-      attachObserverIfNeeded()
+      attachObserverIfNeeded(attempt: 0)
       result(collectPayload())
     default:
       result(FlutterMethodNotImplemented)
@@ -38,28 +46,41 @@ public class AdoptiveUiPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     withArguments arguments: Any?,
     eventSink events: @escaping FlutterEventSink
   ) -> FlutterError? {
-    self.eventSink = events
-    attachObserverIfNeeded()
+    eventSink = events
+    attachObserverIfNeeded(attempt: 0)
     emitIfChanged(force: true)
     return nil
   }
 
   public func onCancel(withArguments arguments: Any?) -> FlutterError? {
-    self.eventSink = nil
-    observerView?.removeFromSuperview()
-    observerView = nil
-    observedView = nil
+    attachRetryWorkItem?.cancel()
+    attachRetryWorkItem = nil
+    eventSink = nil
+    detachObserver()
     return nil
   }
 
-  private func attachObserverIfNeeded() {
+  private func attachObserverIfNeeded(attempt: Int) {
     DispatchQueue.main.async { [weak self] in
       guard let self = self else { return }
-      guard let rootView = self.findFlutterView() else { return }
+      guard let rootView = self.findFlutterView() else {
+        if attempt < 20 {
+          self.attachRetryWorkItem?.cancel()
+          let item = DispatchWorkItem { [weak self] in
+            self?.attachObserverIfNeeded(attempt: attempt + 1)
+          }
+          self.attachRetryWorkItem = item
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: item)
+        }
+        return
+      }
+
       if self.observedView === rootView, self.observerView?.superview != nil {
         return
       }
-      self.observerView?.removeFromSuperview()
+
+      self.detachObserver()
+
       let probe = _AdoptiveLayoutObserverView { [weak self] in
         self?.emitIfChanged(force: false)
       }
@@ -68,10 +89,37 @@ public class AdoptiveUiPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       probe.isUserInteractionEnabled = false
       probe.backgroundColor = .clear
       rootView.addSubview(probe)
+
+      #if compiler(>=6.4)
+      if #available(iOS 27.1, *) {
+        let interaction = UIHingeInteraction(delegate: self)
+        rootView.addInteraction(interaction)
+        self.hingeInteractionStorage = interaction
+        if let hinge = interaction.hinge {
+          self.updateHinge(hinge)
+        }
+      }
+      #endif
+
       self.observedView = rootView
       self.observerView = probe
       self.emitIfChanged(force: true)
     }
+  }
+
+  private func detachObserver() {
+    #if compiler(>=6.4)
+    if #available(iOS 27.1, *),
+       let view = observedView,
+       let interaction = hingeInteractionStorage as? UIInteraction {
+      view.removeInteraction(interaction)
+    }
+    hingeInteractionStorage = nil
+    #endif
+
+    observerView?.removeFromSuperview()
+    observerView = nil
+    observedView = nil
   }
 
   private func findFlutterView() -> UIView? {
@@ -95,111 +143,99 @@ public class AdoptiveUiPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   private func emitIfChanged(force: Bool) {
     guard let sink = eventSink else { return }
     let payload = collectPayload()
-    let hash = (payload as NSDictionary).description.hashValue
-    if force || hash != lastPayloadHash {
-      lastPayloadHash = hash
+    let key = (payload as NSDictionary).description
+    if force || key != lastPayloadKey {
+      lastPayloadKey = key
       sink(payload)
     }
   }
 
-  /// Safely inspects UIKit reserved regions, hinge state, and vertical bar edge
-  /// via runtime selectors so this compiles across all iOS SDK versions.
   private func collectPayload() -> [String: Any] {
-    var features: [[String: Any]] = []
-    var posture = "open"
-    var seamAngle: Double?
-    var stripEdge = "none"
+    var verticalBarEdge = "unspecified"
+    var regions: [[String: Any]] = []
+    var hingePayload: [String: Any]?
 
-    guard let view = observedView ?? findFlutterView() else {
-      return [
-        "features": features,
-        "posture": posture,
-        "stripEdge": stripEdge,
-      ]
-    }
-
-    // 1. Inspect traitCollection for vertical bar / strip edge if exposed by SDK
-    let traits = view.traitCollection as AnyObject
-    let barEdgeSel = NSSelectorFromString("verticalBarEdge")
-    if traits.responds(to: barEdgeSel),
-       let val = traits.value(forKey: "verticalBarEdge") as? Int {
-      // 1 = leading, 2 = trailing
-      if val == 1 {
-        stripEdge = "leading"
-      } else if val == 2 {
-        stripEdge = "trailing"
+    #if compiler(>=6.4)
+    if #available(iOS 27.1, *), let view = observedView ?? findFlutterView() {
+      switch view.traitCollection.verticalBarEdge {
+      case .leading:
+        verticalBarEdge = "leading"
+      case .trailing:
+        verticalBarEdge = "trailing"
+      default:
+        verticalBarEdge = "unspecified"
       }
-    }
 
-    // 2. Inspect view reserved regions if exposed by foldable UIKit SDK
-    let regionsSel = NSSelectorFromString("_reservedRegions")
-    let publicRegionsSel = NSSelectorFromString("reservedRegions")
-    let rawRegions: Any? =
-      view.responds(to: publicRegionsSel)
-      ? view.value(forKey: "reservedRegions")
-      : (view.responds(to: regionsSel) ? view.value(forKey: "_reservedRegions") : nil)
-
-    if let regionList = rawRegions as? [AnyObject] {
-      for region in regionList {
-        guard let rectValue = region.value(forKey: "bounds") as? NSValue ??
-                region.value(forKey: "frame") as? NSValue else {
+      for region in view.reservedRegions {
+        let rect = region.rect
+        if rect.isEmpty { continue }
+        let kind: String
+        switch region.kind {
+        case .division:
+          kind = "division"
+        case .occlusion:
+          kind = "occlusion"
+        @unknown default:
           continue
         }
-        let rect = rectValue.cgRectValue
-        if rect.isEmpty { continue }
+        regions.append([
+          "kind": kind,
+          "rect": [
+            Double(rect.minX),
+            Double(rect.minY),
+            Double(rect.maxX),
+            Double(rect.maxY),
+          ],
+          "active": region.isActive,
+        ])
+      }
 
-        let kindRaw = (region.value(forKey: "type") as? Int) ??
-          (region.value(forKey: "kind") as? Int) ?? 0
-        let activeFlag = (region.value(forKey: "isActive") as? Bool) ?? true
-
-        // Map division/crease vs camera/status occlusion
-        let isDivision = kindRaw == 1 ||
-          (rect.width > 0 && rect.height >= view.bounds.height * 0.6) ||
-          (rect.height > 0 && rect.width >= view.bounds.width * 0.6)
-
-        if isDivision && activeFlag {
-          features.append([
-            "left": Double(rect.origin.x),
-            "top": Double(rect.origin.y),
-            "width": Double(rect.size.width),
-            "height": Double(rect.size.height),
-            "type": "hinge",
-            "state": posture == "halfOpen" ? "halfOpen" : "flat",
-          ])
-        } else if !isDivision {
-          features.append([
-            "left": Double(rect.origin.x),
-            "top": Double(rect.origin.y),
-            "width": Double(rect.size.width),
-            "height": Double(rect.size.height),
-            "type": "cutout",
-            "state": "unknown",
-          ])
-        }
+      if let angle = currentHingeAngle {
+        hingePayload = [
+          "status": currentHingeStatus,
+          "angle": angle,
+        ]
       }
     }
-
-    // 3. Fallback stripEdge inference from safeAreaInsets when camera cluster sits on left/right
-    if stripEdge == "none" {
-      let insets = view.safeAreaInsets
-      if insets.right >= 44 && insets.top < 44 {
-        stripEdge = "trailing"
-      } else if insets.left >= 44 && insets.top < 44 {
-        stripEdge = "leading"
-      }
-    }
+    #endif
 
     var result: [String: Any] = [
-      "features": features,
-      "posture": posture,
-      "stripEdge": stripEdge,
+      "verticalBarEdge": verticalBarEdge,
+      "regions": regions,
     ]
-    if let angle = seamAngle {
-      result["seamAngle"] = angle
+    if let hinge = hingePayload {
+      result["hinge"] = hinge
     }
     return result
   }
 }
+
+#if compiler(>=6.4)
+@available(iOS 27.1, *)
+extension AdoptiveUiPlugin: UIHingeInteractionDelegate {
+  public func hingeInteraction(
+    _ interaction: UIHingeInteraction,
+    didUpdate hinge: UIHinge
+  ) {
+    updateHinge(hinge)
+    emitIfChanged(force: false)
+  }
+
+  private func updateHinge(_ hinge: UIHinge) {
+    switch hinge.status {
+    case .closed:
+      currentHingeStatus = "closed"
+    case .partiallyOpen:
+      currentHingeStatus = "partiallyOpen"
+    case .fullyOpen:
+      currentHingeStatus = "fullyOpen"
+    @unknown default:
+      currentHingeStatus = "unknown"
+    }
+    currentHingeAngle = Double(hinge.angle)
+  }
+}
+#endif
 
 private final class _AdoptiveLayoutObserverView: UIView {
   private let onLayout: () -> Void
@@ -223,7 +259,9 @@ private final class _AdoptiveLayoutObserverView: UIView {
     onLayout()
   }
 
-  override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+  override func traitCollectionDidChange(
+    _ previousTraitCollection: UITraitCollection?
+  ) {
     super.traitCollectionDidChange(previousTraitCollection)
     onLayout()
   }

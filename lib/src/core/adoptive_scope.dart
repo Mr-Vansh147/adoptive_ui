@@ -20,7 +20,7 @@ enum AdoptiveAspect {
   /// Horizontal/vertical span profile (`AdoptiveMetrics.spanProfile`).
   spanProfile,
 
-  /// Fold presence, hinge bounds, fold axis, split regions, and hardware zones.
+  /// Fold presence, hinge bounds, fold axis, split regions, strip, and hardware zones.
   fold,
 
   /// Fold posture and seam angle (`AdoptiveMetrics.posture`, `AdoptiveMetrics.seamAngle`).
@@ -85,11 +85,152 @@ class AdoptiveLayoutController extends ChangeNotifier {
   }
 }
 
-/// High-performance [InheritedModel] provider that caches [AdoptiveMetrics] and
-/// notifies dependents only for the [AdoptiveAspect]s they subscribe to.
-///
-/// Wrap your app (or a subtree) in [AdoptiveScope] for optimal rebuild
-/// performance across fold/unfold transitions, rotations, and keyboard animations.
+/// Decoded native iOS Duo state streamed over `adoptive_ui/display_events`.
+@immutable
+class AdoptiveNativeState {
+  final AdoptivePosture? posture;
+  final double? seamAngle;
+  final AdoptiveStripEdge stripEdge;
+  final List<Rect> occlusions;
+  final Rect? division;
+  final bool isDivisionActive;
+
+  const AdoptiveNativeState({
+    this.posture,
+    this.seamAngle,
+    this.stripEdge = AdoptiveStripEdge.none,
+    this.occlusions = const [],
+    this.division,
+    this.isDivisionActive = false,
+  });
+
+  static const empty = AdoptiveNativeState();
+
+  /// Parses a native payload from `adoptive_ui/display_events`.
+  factory AdoptiveNativeState.fromMessage(Map<Object?, Object?> message) {
+    AdoptivePosture? posture;
+    double? angle;
+
+    final rawHinge = message['hinge'];
+    if (rawHinge is Map<Object?, Object?>) {
+      posture = switch (rawHinge['status']) {
+        'closed' => AdoptivePosture.closed,
+        'partiallyOpen' => AdoptivePosture.halfOpen,
+        'fullyOpen' => AdoptivePosture.open,
+        'unknown' => AdoptivePosture.unknown,
+        _ => null,
+      };
+      final rawAngle = rawHinge['angle'];
+      if (rawAngle is num) {
+        angle = rawAngle.toDouble();
+      }
+    }
+
+    final stripEdge = switch (message['verticalBarEdge']) {
+      'leading' => AdoptiveStripEdge.leading,
+      'trailing' => AdoptiveStripEdge.trailing,
+      _ => AdoptiveStripEdge.none,
+    };
+
+    final regions = switch (message['regions']) {
+      final List<Object?> list => list.whereType<Map<Object?, Object?>>(),
+      _ => const <Map<Object?, Object?>>[],
+    };
+
+    final occlusions = <Rect>[];
+    Rect? division;
+    var isDivisionActive = false;
+
+    for (final region in regions) {
+      final rect = _readRect(region['rect']);
+      if (rect == null || rect.isEmpty) continue;
+      final active = region['active'] == true;
+      switch (region['kind']) {
+        case 'occlusion':
+          if (active) occlusions.add(rect);
+        case 'division':
+          if (division == null) {
+            division = rect;
+            isDivisionActive = active;
+          }
+      }
+    }
+
+    return AdoptiveNativeState(
+      posture: posture,
+      seamAngle: angle,
+      stripEdge: stripEdge,
+      occlusions: List<Rect>.unmodifiable(occlusions),
+      division: division,
+      isDivisionActive: isDivisionActive,
+    );
+  }
+
+  /// Whether the hinge is partially open so the fold actively splits the window.
+  bool get isHalfOpen => switch (posture) {
+    AdoptivePosture.halfOpen => true,
+    AdoptivePosture.open || AdoptivePosture.closed => false,
+    AdoptivePosture.unknown || null => isDivisionActive,
+  };
+
+  /// Converts active occlusions and (only when [isHalfOpen]) the fold division
+  /// into Flutter [DisplayFeature] entries for [MediaQueryData.displayFeatures].
+  List<DisplayFeature> toDisplayFeatures() => [
+    for (final rect in occlusions)
+      DisplayFeature(
+        bounds: rect,
+        type: DisplayFeatureType.cutout,
+        state: DisplayFeatureState.unknown,
+      ),
+    if (division case final foldRect? when isHalfOpen)
+      DisplayFeature(
+        bounds: foldRect,
+        type: DisplayFeatureType.fold,
+        state: DisplayFeatureState.postureHalfOpened,
+      ),
+  ];
+
+  static Rect? _readRect(Object? raw) {
+    if (raw case [
+      final num left,
+      final num top,
+      final num right,
+      final num bottom,
+    ]) {
+      return Rect.fromLTRB(
+        left.toDouble(),
+        top.toDouble(),
+        right.toDouble(),
+        bottom.toDouble(),
+      );
+    }
+    return null;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is AdoptiveNativeState &&
+      other.posture == posture &&
+      other.seamAngle == seamAngle &&
+      other.stripEdge == stripEdge &&
+      listEquals(other.occlusions, occlusions) &&
+      other.division == division &&
+      other.isDivisionActive == isDivisionActive;
+
+  @override
+  int get hashCode => Object.hash(
+    posture,
+    seamAngle,
+    stripEdge,
+    Object.hashAll(occlusions),
+    division,
+    isDivisionActive,
+  );
+}
+
+/// High-performance [InheritedModel] provider and native iOS Duo bridge that
+/// publishes fold/cutout [DisplayFeature]s to [MediaQuery] and caches
+/// [AdoptiveMetrics] so dependents only rebuild for the [AdoptiveAspect]s they read.
 class AdoptiveScope extends StatefulWidget {
   final Widget child;
 
@@ -146,10 +287,11 @@ class _AdoptiveScopeState extends State<AdoptiveScope> {
   );
 
   StreamSubscription<dynamic>? _nativeSub;
-  List<DisplayFeature>? _nativeFeatures;
-  AdoptivePosture? _nativePosture;
-  double? _nativeSeamAngle;
-  AdoptiveStripEdge? _nativeStripEdge;
+  AdoptiveNativeState _nativeState = AdoptiveNativeState.empty;
+
+  List<DisplayFeature>? _lastAmbientFeatures;
+  List<DisplayFeature>? _lastInjectedFeatures;
+  List<DisplayFeature> _cachedDisplayFeatures = const <DisplayFeature>[];
 
   @override
   void initState() {
@@ -171,68 +313,11 @@ class _AdoptiveScopeState extends State<AdoptiveScope> {
   }
 
   void _handleNativeEvent(dynamic raw) {
-    if (!mounted || raw is! Map) return;
-
-    final rawFeatures = raw['features'];
-    List<DisplayFeature>? parsedFeatures;
-    if (rawFeatures is List) {
-      parsedFeatures = <DisplayFeature>[];
-      for (final item in rawFeatures) {
-        if (item is! Map) continue;
-        final left = (item['left'] as num?)?.toDouble() ?? 0.0;
-        final top = (item['top'] as num?)?.toDouble() ?? 0.0;
-        final width = (item['width'] as num?)?.toDouble() ?? 0.0;
-        final height = (item['height'] as num?)?.toDouble() ?? 0.0;
-        final typeStr = item['type'] as String? ?? 'unknown';
-        final stateStr = item['state'] as String? ?? 'unknown';
-
-        final type = switch (typeStr) {
-          'hinge' => DisplayFeatureType.hinge,
-          'fold' => DisplayFeatureType.fold,
-          'cutout' => DisplayFeatureType.cutout,
-          _ => DisplayFeatureType.unknown,
-        };
-        final state = switch (stateStr) {
-          'flat' => DisplayFeatureState.postureFlat,
-          'halfOpen' => DisplayFeatureState.postureHalfOpened,
-          _ => DisplayFeatureState.unknown,
-        };
-
-        parsedFeatures.add(
-          DisplayFeature(
-            bounds: Rect.fromLTWH(left, top, width, height),
-            type: type,
-            state: state,
-          ),
-        );
-      }
+    if (!mounted || raw is! Map<Object?, Object?>) return;
+    final nextState = AdoptiveNativeState.fromMessage(raw);
+    if (nextState != _nativeState) {
+      setState(() => _nativeState = nextState);
     }
-
-    final postureStr = raw['posture'] as String?;
-    final parsedPosture = switch (postureStr) {
-      'open' => AdoptivePosture.open,
-      'halfOpen' => AdoptivePosture.halfOpen,
-      'closed' => AdoptivePosture.closed,
-      'unknown' => AdoptivePosture.unknown,
-      _ => null,
-    };
-
-    final parsedAngle = (raw['seamAngle'] as num?)?.toDouble();
-
-    final stripStr = raw['stripEdge'] as String?;
-    final parsedStrip = switch (stripStr) {
-      'leading' => AdoptiveStripEdge.leading,
-      'trailing' => AdoptiveStripEdge.trailing,
-      'none' => AdoptiveStripEdge.none,
-      _ => null,
-    };
-
-    setState(() {
-      _nativeFeatures = parsedFeatures;
-      _nativePosture = parsedPosture;
-      _nativeSeamAngle = parsedAngle;
-      _nativeStripEdge = parsedStrip;
-    });
   }
 
   @override
@@ -257,24 +342,56 @@ class _AdoptiveScopeState extends State<AdoptiveScope> {
     }
   }
 
+  List<DisplayFeature> _resolveDisplayFeatures(
+    List<DisplayFeature> ambient,
+    List<DisplayFeature> injected,
+  ) {
+    if (identical(ambient, _lastAmbientFeatures) &&
+        listEquals(injected, _lastInjectedFeatures)) {
+      return _cachedDisplayFeatures;
+    }
+    _lastAmbientFeatures = ambient;
+    _lastInjectedFeatures = injected;
+    _cachedDisplayFeatures = List<DisplayFeature>.unmodifiable([
+      ...ambient,
+      ...injected,
+    ]);
+    return _cachedDisplayFeatures;
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
+    final mediaQuery = MediaQuery.of(context);
+
+    final injectedFeatures =
+        widget.overrideDisplayFeatures ??
+        controller?.displayFeatures ??
+        _nativeState.toDisplayFeatures();
+    final mergedFeatures = _resolveDisplayFeatures(
+      mediaQuery.displayFeatures,
+      injectedFeatures,
+    );
+
     final metrics = HardwareDetector.resolveMetrics(
       context,
       overrideSize: widget.overrideSize,
-      overrideFeatures:
-          widget.overrideDisplayFeatures ??
-          controller?.displayFeatures ??
-          _nativeFeatures,
+      overrideFeatures: mergedFeatures,
       overrideSeamAngle:
-          widget.overrideSeamAngle ?? controller?.seamAngle ?? _nativeSeamAngle,
+          widget.overrideSeamAngle ??
+          controller?.seamAngle ??
+          _nativeState.seamAngle,
       overridePosture:
-          widget.overridePosture ?? controller?.posture ?? _nativePosture,
-      overrideStripEdge: _nativeStripEdge,
+          widget.overridePosture ??
+          controller?.posture ??
+          _nativeState.posture,
+      overrideStripEdge: _nativeState.stripEdge,
     );
 
-    return _AdoptiveInheritedModel(metrics: metrics, child: widget.child);
+    return MediaQuery(
+      data: mediaQuery.copyWith(displayFeatures: mergedFeatures),
+      child: _AdoptiveInheritedModel(metrics: metrics, child: widget.child),
+    );
   }
 }
 

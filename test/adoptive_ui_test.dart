@@ -1,82 +1,10 @@
 import 'dart:ui';
 
+import 'package:adoptive_ui/adoptive_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:adoptive_ui/adoptive_ui.dart';
 
 void main() {
-  testWidgets('AdoptiveScaler and spacing extensions work seamlessly', (
-    tester,
-  ) async {
-    AdoptiveScaler.init(
-      design: const Size(428, 926),
-      defaultMinMargin: 18.0,
-      defaultMinHorizontalPadding: 20.0,
-      defaultMinHeightScale: 0.8,
-      defaultMaxHeightScale: 1.3,
-    );
-
-    final scaledH = 100.h;
-    final scaledW = 100.w;
-    final scaledSp = 16.sp;
-    final scaledR = 8.r;
-
-    expect(scaledH, inInclusiveRange(80.0, 130.0));
-    expect(scaledW, inInclusiveRange(85.0, 125.0));
-    expect(scaledSp, inInclusiveRange(13.6, 19.2));
-    expect(scaledR, inInclusiveRange(6.8, 9.6));
-
-    expect(16.verticalSpace, isA<SizedBox>());
-    expect(12.horizontalSpace, isA<SizedBox>());
-  });
-
-  testWidgets('AdoptiveBox respects allowStretch to allow full stretching', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: AdoptiveBox(
-            allowStretch: true,
-            child: SizedBox(width: 800, height: 100),
-          ),
-        ),
-      ),
-    );
-
-    expect(
-      find.descendant(
-        of: find.byType(AdoptiveBox),
-        matching: find.byType(ConstrainedBox),
-      ),
-      findsNothing,
-    );
-  });
-
-  testWidgets('AdoptiveBox clamps width when allowStretch is false', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: AdoptiveBox(
-            maxContentWidth: 500,
-            allowStretch: false,
-            child: SizedBox(width: 800, height: 100),
-          ),
-        ),
-      ),
-    );
-
-    expect(
-      find.descendant(
-        of: find.byType(AdoptiveBox),
-        matching: find.byType(ConstrainedBox),
-      ),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('AdoptiveBuilder adapts to layout changes', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -198,7 +126,82 @@ void main() {
         ),
       );
 
-      expect(find.text('vertical|halfOpen|390.0|410.0|2|wide'), findsOneWidget);
+      expect(
+        find.text('vertical|halfOpen|390.0|410.0|2|wide'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  test(
+    'AdoptiveNativeState emits fold division only when partiallyOpen (or active unknown)',
+    () {
+      final halfOpen = AdoptiveNativeState.fromMessage({
+        'hinge': {'status': 'partiallyOpen', 'angle': 110.0},
+        'verticalBarEdge': 'trailing',
+        'regions': [
+          {
+            'kind': 'division',
+            'rect': [390.0, 0.0, 410.0, 840.0],
+            'active': false,
+          },
+          {
+            'kind': 'occlusion',
+            'rect': [740.0, 20.0, 780.0, 60.0],
+            'active': true,
+          },
+        ],
+      });
+      expect(halfOpen.isHalfOpen, isTrue);
+      expect(halfOpen.stripEdge, AdoptiveStripEdge.trailing);
+      expect(
+        halfOpen.toDisplayFeatures().any(
+          (f) => f.type == DisplayFeatureType.fold,
+        ),
+        isTrue,
+      );
+
+      final flat = AdoptiveNativeState.fromMessage({
+        'hinge': {'status': 'fullyOpen', 'angle': 180.0},
+        'verticalBarEdge': 'trailing',
+        'regions': [
+          {
+            'kind': 'division',
+            'rect': [390.0, 0.0, 410.0, 840.0],
+            'active': true,
+          },
+          {
+            'kind': 'occlusion',
+            'rect': [740.0, 20.0, 780.0, 60.0],
+            'active': true,
+          },
+        ],
+      });
+      expect(flat.isHalfOpen, isFalse);
+      expect(
+        flat.toDisplayFeatures().any((f) => f.type == DisplayFeatureType.fold),
+        isFalse,
+      );
+      expect(
+        flat.toDisplayFeatures().where(
+          (f) => f.type == DisplayFeatureType.cutout,
+        ),
+        hasLength(1),
+      );
+
+      final closed = AdoptiveNativeState.fromMessage({
+        'hinge': {'status': 'closed', 'angle': 0.0},
+        'verticalBarEdge': 'unspecified',
+        'regions': [
+          {
+            'kind': 'division',
+            'rect': [390.0, 0.0, 410.0, 840.0],
+            'active': true,
+          },
+        ],
+      });
+      expect(closed.isHalfOpen, isFalse);
+      expect(closed.toDisplayFeatures(), isEmpty);
     },
   );
 
@@ -219,10 +222,7 @@ void main() {
                 overrideSize: size,
                 child: AdoptiveScaffold(
                   navigationDestinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.home),
-                      label: 'Home',
-                    ),
+                    NavigationDestination(icon: Icon(Icons.home), label: 'Home'),
                     NavigationDestination(
                       icon: Icon(Icons.settings),
                       label: 'Settings',
@@ -240,7 +240,6 @@ void main() {
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
 
-      // Unfold to wide dual-screen layout
       sizeNotifier.value = const Size(860, 844);
       controller.updateDisplayFeatures(const [
         DisplayFeature(
@@ -299,6 +298,34 @@ void main() {
 
       expect(bottomPos.dy, greaterThan(topPos.dy));
       expect(overlayPos.dy, greaterThan(424.0));
+    },
+  );
+
+  testWidgets(
+    'AdoptivePaneOverlay stays centered on wide flat screen without fold',
+    (tester) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(800, 600),
+            viewPadding: EdgeInsets.only(right: 84),
+            padding: EdgeInsets.only(right: 84),
+          ),
+          child: const MaterialApp(
+            home: AdoptiveScope(
+              child: Scaffold(
+                body: AdoptivePaneOverlay(
+                  pane: AdoptiveTargetPane.trailing,
+                  child: Text('FlatCenteredDialog'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final dialogCenter = tester.getCenter(find.text('FlatCenteredDialog'));
+      expect(dialogCenter.dx, 400.0);
     },
   );
 
@@ -361,34 +388,6 @@ void main() {
       final railCenter = tester.getCenter(find.byType(NavigationRail));
       final bodyCenter = tester.getCenter(find.text('MainBody'));
       expect(railCenter.dx, greaterThan(bodyCenter.dx));
-    },
-  );
-
-  testWidgets(
-    'AdoptivePaneOverlay splits wide window with side strip even without DisplayFeatures',
-    (tester) async {
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(
-            size: Size(840, 700),
-            viewPadding: EdgeInsets.only(right: 84),
-            padding: EdgeInsets.only(right: 84),
-          ),
-          child: const MaterialApp(
-            home: AdoptiveScope(
-              child: Scaffold(
-                body: AdoptivePaneOverlay(
-                  pane: AdoptiveTargetPane.trailing,
-                  child: Text('TrailingDialog'),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      final dialogCenter = tester.getCenter(find.text('TrailingDialog'));
-      expect(dialogCenter.dx, greaterThan(420.0));
     },
   );
 
@@ -465,7 +464,6 @@ void main() {
         ),
       );
 
-      // Keyboard (300) covers bottom nav (80), so body gets full 600 height.
       expect(bodySize?.height, 600.0);
     },
   );
@@ -582,28 +580,74 @@ void main() {
     },
   );
 
-  testWidgets('AdoptiveDebugTools cycles simulated poses on tap', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MediaQuery(
-        data: MediaQueryData(size: Size(800, 800)),
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: AdoptiveDebugTools(child: Text('AppRoot')),
+  testWidgets(
+    'AdoptiveTwoPane tracks window origin when offset and flips primary/secondary in RTL',
+    (tester) async {
+      const verticalHinge = DisplayFeature(
+        bounds: Rect.fromLTWH(390, 0, 20, 600),
+        type: DisplayFeatureType.hinge,
+        state: DisplayFeatureState.postureHalfOpened,
+      );
+
+      await tester.pumpWidget(
+        const MediaQuery(
+          data: MediaQueryData(
+            size: Size(800, 600),
+            displayFeatures: [verticalHinge],
+          ),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Padding(
+              padding: EdgeInsets.only(left: 100),
+              child: AdoptiveTwoPane(
+                primary: Text('FirstPane'),
+                secondary: Text('SecondPane'),
+              ),
+            ),
+          ),
         ),
-      ),
-    );
+      );
+      await tester.pump();
 
-    expect(find.text('Pose: off'), findsOneWidget);
-    await tester.tap(find.text('Pose: off'));
-    await tester.pump();
-    expect(find.text('Pose: strip'), findsOneWidget);
+      final firstCenter = tester.getCenter(find.text('FirstPane'));
+      final secondCenter = tester.getCenter(find.text('SecondPane'));
 
-    await tester.tap(find.text('Pose: strip'));
-    await tester.pump();
-    expect(find.text('Pose: book'), findsOneWidget);
-  });
+      expect(firstCenter.dx, greaterThan(410.0));
+      expect(secondCenter.dx, lessThan(390.0));
+    },
+  );
+
+  testWidgets(
+    'AdoptiveScope publishes displayFeatures into descendant MediaQuery',
+    (tester) async {
+      const hinge = DisplayFeature(
+        bounds: Rect.fromLTWH(390, 0, 20, 600),
+        type: DisplayFeatureType.hinge,
+        state: DisplayFeatureState.postureHalfOpened,
+      );
+      List<DisplayFeature>? seenFeatures;
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(size: Size(800, 600)),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: AdoptiveScope(
+              overrideDisplayFeatures: const [hinge],
+              child: Builder(
+                builder: (context) {
+                  seenFeatures = MediaQuery.displayFeaturesOf(context);
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(seenFeatures, contains(hinge));
+    },
+  );
 }
 
 Widget _buildFoldFlag(BuildContext context, AdoptiveMetrics metrics) {

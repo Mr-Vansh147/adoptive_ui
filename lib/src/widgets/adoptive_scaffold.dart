@@ -4,10 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/adoptive_data.dart';
-import '../core/adoptive_scaler.dart';
 import '../core/adoptive_scope.dart';
 import '../core/hardware_detector.dart';
-import 'adoptive_box.dart';
 import 'adoptive_safe_area.dart';
 
 /// Where an [AdoptiveScaffold] places its navigation.
@@ -56,9 +54,6 @@ class AdoptiveScaffold extends StatefulWidget {
   final Widget? drawer;
   final Color? backgroundColor;
   final bool wrapWithSafeArea;
-  final bool wrapWithAdoptiveBox;
-  final bool allowStretch;
-  final double? maxContentWidth;
   final double? minHorizontalPadding;
   final double? minVerticalPadding;
   final EdgeInsetsGeometry? bodyPadding;
@@ -95,11 +90,11 @@ class AdoptiveScaffold extends StatefulWidget {
 
   /// Width threshold at which [navigationDestinations] shifts from bottom bar
   /// to side rail when no physical strip is present. Defaults to
-  /// [AdoptiveScaler.compactBreakpoint].
+  /// [HardwareDetector.compactBreakpoint].
   final double? railBreakpoint;
 
   /// Width threshold at which the default [NavigationRail] becomes extended.
-  /// Defaults to [AdoptiveScaler.expandedBreakpoint].
+  /// Defaults to [HardwareDetector.expandedBreakpoint].
   final double? extendedRailBreakpoint;
 
   /// Overrides automatic strip detection from `viewPadding`.
@@ -126,9 +121,6 @@ class AdoptiveScaffold extends StatefulWidget {
     this.drawer,
     this.backgroundColor,
     this.wrapWithSafeArea = true,
-    this.wrapWithAdoptiveBox = false,
-    this.allowStretch = false,
-    this.maxContentWidth,
     this.minHorizontalPadding,
     this.minVerticalPadding,
     this.bodyPadding,
@@ -163,15 +155,6 @@ class _AdoptiveScaffoldState extends State<AdoptiveScaffold> {
 
     if (widget.bodyPadding != null) {
       content = Padding(padding: widget.bodyPadding!, child: content);
-    }
-
-    if (widget.wrapWithAdoptiveBox) {
-      content = AdoptiveBox(
-        allowStretch: widget.allowStretch,
-        maxContentWidth:
-            widget.maxContentWidth ?? AdoptiveScaler.maxContentWidth,
-        child: content,
-      );
     }
 
     if (widget.wrapWithSafeArea) {
@@ -223,7 +206,7 @@ class _AdoptiveScaffoldState extends State<AdoptiveScaffold> {
     if (destinations == null || destinations.length < 2) return null;
 
     final extendedThreshold =
-        widget.extendedRailBreakpoint ?? AdoptiveScaler.expandedBreakpoint;
+        widget.extendedRailBreakpoint ?? HardwareDetector.expandedBreakpoint;
     final extended =
         width >= extendedThreshold && (stripWidth == null || stripWidth >= 200);
 
@@ -268,7 +251,7 @@ class _AdoptiveScaffoldState extends State<AdoptiveScaffold> {
     };
 
     final effectiveRailBreakpoint =
-        widget.railBreakpoint ?? AdoptiveScaler.compactBreakpoint;
+        widget.railBreakpoint ?? HardwareDetector.compactBreakpoint;
     final effectiveSize =
         AdoptiveScope.maybeOf(context, aspect: AdoptiveAspect.size)?.size ??
         mediaQuery.size;

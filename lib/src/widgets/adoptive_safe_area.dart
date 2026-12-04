@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../core/adoptive_data.dart';
-import '../core/adoptive_scaler.dart';
 import '../core/adoptive_scope.dart';
 
 /// An auto-padding safe area where all paddings can be dynamically customized.
@@ -53,9 +52,8 @@ class AdoptiveSafeArea extends StatelessWidget {
         )?.padding ??
         MediaQuery.paddingOf(context);
 
-    final defaultH =
-        minHorizontalPadding ?? AdoptiveScaler.minHorizontalPadding;
-    final defaultV = minVerticalPadding ?? AdoptiveScaler.minVerticalPadding;
+    final defaultH = minHorizontalPadding ?? 16.0;
+    final defaultV = minVerticalPadding ?? 0.0;
 
     final reqLeft = minLeft ?? defaultH;
     final reqRight = minRight ?? defaultH;

@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 
 import '../core/adoptive_data.dart';
-import '../core/adoptive_scaler.dart';
 import '../core/adoptive_scope.dart';
 import '../core/hardware_detector.dart';
 
@@ -19,25 +18,21 @@ enum AdoptivePaneMode {
 
 /// Optional custom layout builder used by [AdoptiveTwoPane] when no physical
 /// fold seam is active.
-typedef AdoptiveUnfoldedPaneBuilder = Widget Function(
-  BuildContext context,
-  Widget primary,
-  Widget secondary,
-);
+typedef AdoptiveUnfoldedPaneBuilder =
+    Widget Function(BuildContext context, Widget primary, Widget secondary);
 
 /// Master-detail and dual-screen split layout that adapts to compact phones,
 /// tablets, vertical book-style hinges, and horizontal tabletop/laptop hinges.
 ///
-/// - On **compact screens (phones)**: Renders [primary], or [secondary] when
-///   [showSecondaryOnCompact] is `true` or [paneMode] is [AdoptivePaneMode.secondaryOnly].
-/// - On **vertical hinges (book-style)**: Aligns [primary] to the left of the
-///   hinge and [secondary] to the right of the hinge, scoping each pane's
-///   [MediaQuery] to only the edges it touches.
-/// - On **horizontal hinges (tabletop/laptop)**: Automatically stacks [primary]
-///   above the hinge and [secondary] below the hinge when [direction] is `null`,
-///   isolating bottom keyboard `viewInsets` to the lower pane.
-/// - On **unfolded tablets/desktops**: Uses [unfoldedBuilder] if provided, or
-///   splits according to [primaryRatio] and [direction].
+/// - Tracks its exact window origin across builds, resizes, [Scrollable] moves,
+///   and [ModalRoute] transitions so it works accurately below an app bar,
+///   beside a side rail, or inside a [PageView].
+/// - On **vertical or horizontal hinges** that cross this widget with room on
+///   both sides: places [primary] and [secondary] on either side (respecting
+///   [Directionality] for RTL), leaving the hinge empty and scoping each pane's
+///   [MediaQuery] to only the edges it touches and overlapping display features.
+/// - When no fold crosses this widget: uses [unfoldedBuilder] if provided,
+///   or switches between single-pane and ratio-split layouts using [breakpoint].
 class AdoptiveTwoPane extends StatefulWidget {
   final Widget primary;
   final Widget secondary;
@@ -60,7 +55,7 @@ class AdoptiveTwoPane extends StatefulWidget {
   /// two-pane fold/unfold transitions.
   final bool preservePaneState;
 
-  /// Optional custom builder used when no physical fold seam is active.
+  /// Optional custom builder used when no physical fold seam crosses this widget.
   final AdoptiveUnfoldedPaneBuilder? unfoldedBuilder;
 
   const AdoptiveTwoPane({
@@ -84,8 +79,12 @@ class AdoptiveTwoPane extends StatefulWidget {
 }
 
 class _AdoptiveTwoPaneState extends State<AdoptiveTwoPane> {
-  final GlobalKey _primaryKey = GlobalKey();
-  final GlobalKey _secondaryKey = GlobalKey();
+  final GlobalKey _primaryKey = GlobalKey(
+    debugLabel: 'AdoptiveTwoPane.primary',
+  );
+  final GlobalKey _secondaryKey = GlobalKey(
+    debugLabel: 'AdoptiveTwoPane.secondary',
+  );
 
   Widget _wrapPrimary() => widget.preservePaneState
       ? KeyedSubtree(key: _primaryKey, child: widget.primary)
@@ -95,33 +94,8 @@ class _AdoptiveTwoPaneState extends State<AdoptiveTwoPane> {
       ? KeyedSubtree(key: _secondaryKey, child: widget.secondary)
       : widget.secondary;
 
-  MediaQueryData _scopePaneMediaQuery(
-    MediaQueryData base, {
-    required Rect paneRect,
-    required bool removeLeft,
-    required bool removeRight,
-    required bool removeTop,
-    required bool removeBottom,
-    required bool removeBottomViewInsets,
-  }) {
-    var scoped = base.removePadding(
-      removeLeft: removeLeft,
-      removeRight: removeRight,
-      removeTop: removeTop,
-      removeBottom: removeBottom,
-    );
-    if (removeBottomViewInsets) {
-      scoped = scoped.removeViewInsets(removeBottom: true);
-    }
-    final overlappingFeatures = base.displayFeatures
-        .where((f) => f.bounds.overlaps(paneRect))
-        .toList(growable: false);
-    return scoped.copyWith(displayFeatures: overlappingFeatures);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
     final foldMetrics = AdoptiveScope.maybeOf(
       context,
       aspect: AdoptiveAspect.fold,
@@ -130,181 +104,321 @@ class _AdoptiveTwoPaneState extends State<AdoptiveTwoPane> {
         foldMetrics?.hingeBounds ?? HardwareDetector.getHingeBounds(context);
     final foldAxis =
         foldMetrics?.foldAxis ?? HardwareDetector.getFoldAxis(context);
-    final hasActiveFold =
-        hinge != null && (hinge.width > 0 || hinge.height > 0);
-    final effectiveBreakpoint =
-        widget.breakpoint ?? AdoptiveScaler.compactBreakpoint;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final totalWidth = constraints.maxWidth;
-        final totalHeight = constraints.maxHeight;
+    final primary = _wrapPrimary();
+    final secondary = _wrapSecondary();
 
-        if (widget.paneMode == AdoptivePaneMode.primaryOnly) {
-          return _applyPadding(_wrapPrimary());
-        }
-        if (widget.paneMode == AdoptivePaneMode.secondaryOnly) {
-          return _applyPadding(_wrapSecondary());
-        }
+    if (widget.paneMode == AdoptivePaneMode.primaryOnly) {
+      return _applyPadding(primary);
+    }
+    if (widget.paneMode == AdoptivePaneMode.secondaryOnly) {
+      return _applyPadding(secondary);
+    }
 
-        if (!hasActiveFold && widget.unfoldedBuilder != null) {
-          return _applyPadding(
-            widget.unfoldedBuilder!(context, _wrapPrimary(), _wrapSecondary()),
-          );
-        }
-
-        // Compact phone view without an active hinge
-        if (totalWidth < effectiveBreakpoint && !hasActiveFold) {
-          final content = widget.showSecondaryOnCompact
-              ? _wrapSecondary()
-              : _wrapPrimary();
-          return _applyPadding(content);
-        }
-
-        final effectiveDirection =
-            widget.direction ??
-            (foldAxis == AdoptiveFoldAxis.horizontal
-                ? Axis.vertical
-                : Axis.horizontal);
-
-        final defaultFoldGutter = widget.foldGutterWidth ?? 24.0;
-        final defaultStdGutter =
-            widget.standardGutterWidth ?? AdoptiveScaler.minMargin;
-
-        if (effectiveDirection == Axis.vertical) {
-          final gutter = hasActiveFold
-              ? (hinge.height > 0 ? hinge.height : defaultFoldGutter)
-              : defaultStdGutter;
-          final hasBoundedHeight = totalHeight.isFinite;
-          final double primaryHeight = hasActiveFold && hinge.top > 0
-              ? hinge.top.clamp(0.0, hasBoundedHeight ? totalHeight : hinge.top)
-              : (hasBoundedHeight
-                    ? (totalHeight - gutter).clamp(0.0, totalHeight) *
-                          widget.primaryRatio
-                    : 0.0);
-
-          final safeHeight = hasBoundedHeight
-              ? totalHeight
-              : mediaQuery.size.height;
-          final topRect = Rect.fromLTWH(0, 0, totalWidth, primaryHeight);
-          final bottomTop = primaryHeight + gutter;
-          final bottomRect = Rect.fromLTWH(
-            0,
-            bottomTop,
-            totalWidth,
-            (safeHeight - bottomTop).clamp(0.0, safeHeight),
+    return _applyPadding(
+      _WindowLayoutBuilder(
+        tracksOrigin: hinge != null && foldAxis != AdoptiveFoldAxis.none,
+        builder: (context, origin, size) {
+          final localFold = _findLocalFold(
+            hinge,
+            foldAxis,
+            origin: origin,
+            size: size,
           );
 
-          final topChild = MediaQuery(
-            data: _scopePaneMediaQuery(
-              mediaQuery,
-              paneRect: topRect,
-              removeLeft: false,
-              removeRight: false,
-              removeTop: false,
-              removeBottom: true,
-              removeBottomViewInsets: true,
-            ),
-            child: _wrapPrimary(),
-          );
-          final bottomChild = MediaQuery(
-            data: _scopePaneMediaQuery(
-              mediaQuery,
-              paneRect: bottomRect,
-              removeLeft: false,
-              removeRight: false,
-              removeTop: true,
-              removeBottom: false,
-              removeBottomViewInsets: false,
-            ),
-            child: _wrapSecondary(),
-          );
+          if (localFold != null) {
+            return _SplitPanes(
+              origin: origin,
+              size: size,
+              fold: localFold.rect,
+              axis: localFold.axis,
+              primary: primary,
+              secondary: secondary,
+            );
+          }
 
-          final Widget layout = hasBoundedHeight
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(height: primaryHeight, child: topChild),
-                    SizedBox(height: gutter),
-                    Expanded(child: bottomChild),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    topChild,
-                    SizedBox(height: gutter),
-                    bottomChild,
-                  ],
-                );
+          if (widget.unfoldedBuilder != null) {
+            return widget.unfoldedBuilder!(context, primary, secondary);
+          }
 
-          return _applyPadding(layout);
-        }
-
-        // Horizontal split (side-by-side)
-        final gutter = hasActiveFold
-            ? (hinge.width > 0 ? hinge.width : defaultFoldGutter)
-            : defaultStdGutter;
-
-        final availableWidth = (totalWidth - gutter).clamp(0.0, totalWidth);
-        final primaryWidth = hasActiveFold && hinge.left > 0
-            ? hinge.left.clamp(0.0, availableWidth)
-            : availableWidth * widget.primaryRatio;
-
-        final safeHeight = totalHeight.isFinite
-            ? totalHeight
-            : mediaQuery.size.height;
-        final leftRect = Rect.fromLTWH(0, 0, primaryWidth, safeHeight);
-        final rightLeft = primaryWidth + gutter;
-        final rightRect = Rect.fromLTWH(
-          rightLeft,
-          0,
-          (totalWidth - rightLeft).clamp(0.0, totalWidth),
-          safeHeight,
-        );
-
-        final leftChild = MediaQuery(
-          data: _scopePaneMediaQuery(
-            mediaQuery,
-            paneRect: leftRect,
-            removeLeft: false,
-            removeRight: true,
-            removeTop: false,
-            removeBottom: false,
-            removeBottomViewInsets: false,
-          ),
-          child: _wrapPrimary(),
-        );
-        final rightChild = MediaQuery(
-          data: _scopePaneMediaQuery(
-            mediaQuery,
-            paneRect: rightRect,
-            removeLeft: true,
-            removeRight: false,
-            removeTop: false,
-            removeBottom: false,
-            removeBottomViewInsets: false,
-          ),
-          child: _wrapSecondary(),
-        );
-
-        final layout = Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(width: primaryWidth, child: leftChild),
-            SizedBox(width: gutter),
-            Expanded(child: rightChild),
-          ],
-        );
-
-        return _applyPadding(layout);
-      },
+          return _buildUnfoldedFallback(context, size, primary, secondary);
+        },
+      ),
     );
+  }
+
+  Widget _buildUnfoldedFallback(
+    BuildContext context,
+    Size size,
+    Widget primary,
+    Widget secondary,
+  ) {
+    final effectiveBreakpoint =
+        widget.breakpoint ?? HardwareDetector.compactBreakpoint;
+    final totalWidth = size.width;
+    final totalHeight = size.height;
+
+    if (totalWidth.isFinite && totalWidth < effectiveBreakpoint) {
+      return widget.showSecondaryOnCompact ? secondary : primary;
+    }
+
+    final effectiveDirection = widget.direction ?? Axis.horizontal;
+    final gutter = widget.standardGutterWidth ?? 16.0;
+
+    if (effectiveDirection == Axis.vertical) {
+      final hasBoundedHeight = totalHeight.isFinite;
+      if (!hasBoundedHeight) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [primary, SizedBox(height: gutter), secondary],
+        );
+      }
+      final primaryHeight =
+          (totalHeight - gutter).clamp(0.0, totalHeight) * widget.primaryRatio;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(height: primaryHeight, child: primary),
+          SizedBox(height: gutter),
+          Expanded(child: secondary),
+        ],
+      );
+    }
+
+    final availableWidth = (totalWidth - gutter).clamp(0.0, totalWidth);
+    final primaryWidth = availableWidth * widget.primaryRatio;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(width: primaryWidth, child: primary),
+        SizedBox(width: gutter),
+        Expanded(child: secondary),
+      ],
+    );
+  }
+
+  static _LocalFold? _findLocalFold(
+    Rect? hinge,
+    AdoptiveFoldAxis foldAxis, {
+    required Offset origin,
+    required Size size,
+  }) {
+    if (hinge == null ||
+        foldAxis == AdoptiveFoldAxis.none ||
+        !size.isFinite) {
+      return null;
+    }
+
+    final bounds = Offset.zero & size;
+    final fold = hinge.shift(-origin);
+    final axis = foldAxis == AdoptiveFoldAxis.vertical
+        ? Axis.vertical
+        : Axis.horizontal;
+
+    final hasRoomOnBothSides = switch (axis) {
+      Axis.vertical => fold.left > bounds.left && fold.right < bounds.right,
+      Axis.horizontal => fold.top > bounds.top && fold.bottom < bounds.bottom,
+    };
+
+    if (!fold.overlaps(bounds) || !hasRoomOnBothSides) {
+      return null;
+    }
+
+    return (rect: fold.intersect(bounds), axis: axis);
   }
 
   Widget _applyPadding(Widget child) {
     if (widget.padding == null) return child;
     return Padding(padding: widget.padding!, child: child);
+  }
+}
+
+typedef _LocalFold = ({Rect rect, Axis axis});
+
+class _WindowLayoutBuilder extends StatefulWidget {
+  const _WindowLayoutBuilder({
+    required this.tracksOrigin,
+    required this.builder,
+  });
+
+  final bool tracksOrigin;
+  final Widget Function(BuildContext context, Offset origin, Size size) builder;
+
+  @override
+  State<_WindowLayoutBuilder> createState() => _WindowLayoutBuilderState();
+}
+
+class _WindowLayoutBuilderState extends State<_WindowLayoutBuilder> {
+  var _origin = Offset.zero;
+  ScrollPosition? _scrollPosition;
+  ModalRoute<Object?>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final scrollPosition = Scrollable.maybeOf(context)?.position;
+    if (scrollPosition != _scrollPosition) {
+      _scrollPosition?.removeListener(_scheduleOriginUpdate);
+      _scrollPosition = scrollPosition?..addListener(_scheduleOriginUpdate);
+    }
+
+    final route = ModalRoute.of(context);
+    if (route != _route) {
+      _updateRouteListeners(_route, add: false);
+      _updateRouteListeners(route, add: true);
+      _route = route;
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollPosition?.removeListener(_scheduleOriginUpdate);
+    _updateRouteListeners(_route, add: false);
+    super.dispose();
+  }
+
+  void _updateRouteListeners(ModalRoute<Object?>? route, {required bool add}) {
+    for (final animation in [route?.animation, route?.secondaryAnimation]) {
+      if (add) {
+        animation?.addStatusListener(_onRouteStatusChanged);
+      } else {
+        animation?.removeStatusListener(_onRouteStatusChanged);
+      }
+    }
+  }
+
+  void _onRouteStatusChanged(AnimationStatus status) => _scheduleOriginUpdate();
+
+  void _scheduleOriginUpdate() {
+    if (widget.tracksOrigin) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _updateOrigin());
+    }
+  }
+
+  void _updateOrigin() {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+
+    final origin = _measureOrigin(box);
+    if (origin.isFinite && origin != _origin) {
+      setState(() => _origin = origin);
+    }
+  }
+
+  Offset _measureOrigin(RenderBox box) {
+    final route = _route;
+    final isRouteResting =
+        (route?.animation?.isCompleted ?? true) &&
+        (route?.secondaryAnimation?.isDismissed ?? true);
+    final page = route?.subtreeContext?.findRenderObject();
+    final overlay = route?.navigator?.overlay?.context.findRenderObject();
+    if (isRouteResting || page is! RenderBox || overlay is! RenderBox) {
+      return box.localToGlobal(Offset.zero);
+    }
+
+    return overlay.localToGlobal(Offset.zero) +
+        box.localToGlobal(Offset.zero, ancestor: page);
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      _scheduleOriginUpdate();
+      return widget.builder(context, _origin, constraints.biggest);
+    },
+  );
+}
+
+class _SplitPanes extends StatelessWidget {
+  const _SplitPanes({
+    required this.origin,
+    required this.size,
+    required this.fold,
+    required this.axis,
+    required this.primary,
+    required this.secondary,
+  });
+
+  final Offset origin;
+  final Size size;
+  final Rect fold;
+  final Axis axis;
+  final Widget primary;
+  final Widget secondary;
+
+  @override
+  Widget build(BuildContext context) {
+    final mediaQuery = MediaQuery.of(context);
+    final bounds = Offset.zero & size;
+
+    final (leading, trailing) = switch (axis) {
+      Axis.vertical => (
+        Rect.fromLTRB(bounds.left, bounds.top, fold.left, bounds.bottom),
+        Rect.fromLTRB(fold.right, bounds.top, bounds.right, bounds.bottom),
+      ),
+      Axis.horizontal => (
+        Rect.fromLTRB(bounds.left, bounds.top, bounds.right, fold.top),
+        Rect.fromLTRB(bounds.left, fold.bottom, bounds.right, bounds.bottom),
+      ),
+    };
+
+    final isPrimaryOnRight =
+        axis == Axis.vertical &&
+        Directionality.of(context) == TextDirection.rtl;
+    final (primaryRect, secondaryRect) = isPrimaryOnRight
+        ? (trailing, leading)
+        : (leading, trailing);
+
+    return Stack(
+      children: [
+        _buildPane(mediaQuery, pane: primaryRect, bounds: bounds, child: primary),
+        _buildPane(
+          mediaQuery,
+          pane: secondaryRect,
+          bounds: bounds,
+          child: secondary,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPane(
+    MediaQueryData mediaQuery, {
+    required Rect pane,
+    required Rect bounds,
+    required Widget child,
+  }) {
+    final removeLeft = pane.left > bounds.left;
+    final removeTop = pane.top > bounds.top;
+    final removeRight = pane.right < bounds.right;
+    final removeBottom = pane.bottom < bounds.bottom;
+
+    final displayFeatures = mediaQuery.displayFeatures
+        .where((feature) => feature.bounds.shift(-origin).overlaps(pane))
+        .toList(growable: false);
+
+    return Positioned.fromRect(
+      rect: pane,
+      child: MediaQuery(
+        data: mediaQuery
+            .removePadding(
+              removeLeft: removeLeft,
+              removeTop: removeTop,
+              removeRight: removeRight,
+              removeBottom: removeBottom,
+            )
+            .removeViewInsets(
+              removeLeft: removeLeft,
+              removeTop: removeTop,
+              removeRight: removeRight,
+              removeBottom: removeBottom,
+            )
+            .copyWith(displayFeatures: displayFeatures),
+        child: child,
+      ),
+    );
   }
 }

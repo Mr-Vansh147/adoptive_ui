@@ -4,12 +4,16 @@ import 'dart:ui';
 import 'package:flutter/widgets.dart';
 
 import 'adoptive_data.dart';
-import 'adoptive_scaler.dart';
 import 'screen_type.dart';
 
 /// Fold, hinge, posture, hardware-zone, and span-profile detector built on
 /// Flutter's native [DisplayFeature] and [MediaQuery] APIs.
 class HardwareDetector {
+  /// Default width threshold separating compact and medium screens.
+  static const double compactBreakpoint = 600.0;
+
+  /// Default width threshold separating medium and expanded screens.
+  static const double expandedBreakpoint = 840.0;
   /// Returns `true` if [bounds] splits [size] into two non-empty panes rather
   /// than sitting flush against a Split View or window edge.
   static bool _splitsWindow(Rect bounds, Size size) {
@@ -201,10 +205,10 @@ class HardwareDetector {
       );
     }
 
-    final horizontal = size.width < AdoptiveScaler.compactBreakpoint
+    final horizontal = size.width < compactBreakpoint
         ? AdoptiveSpanTier.narrow
         : AdoptiveSpanTier.wide;
-    final vertical = size.height < AdoptiveScaler.compactBreakpoint
+    final vertical = size.height < compactBreakpoint
         ? AdoptiveSpanTier.narrow
         : AdoptiveSpanTier.wide;
 
@@ -288,10 +292,10 @@ class HardwareDetector {
 
   /// Resolves [ScreenType] from a logical width and fold state.
   static ScreenType resolveScreenType(double width, {bool hasFold = false}) {
-    if (width < AdoptiveScaler.compactBreakpoint) {
+    if (width < compactBreakpoint) {
       return ScreenType.compact;
     }
-    if (width < AdoptiveScaler.expandedBreakpoint) {
+    if (width < expandedBreakpoint) {
       return hasFold ? ScreenType.foldable : ScreenType.medium;
     }
     return hasFold ? ScreenType.foldable : ScreenType.expanded;

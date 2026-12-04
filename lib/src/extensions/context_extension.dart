@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../core/adoptive_data.dart';
-import '../core/adoptive_scaler.dart';
 import '../core/adoptive_scope.dart';
 import '../core/hardware_detector.dart';
 import '../core/screen_type.dart';
@@ -62,10 +61,10 @@ extension AdoptiveContext on BuildContext {
   bool get isHorizontalWide => spanProfile.isHorizontalWide;
 
   /// Whether current screen qualifies as a tablet / large screen.
-  bool get isTablet => screenWidth >= AdoptiveScaler.compactBreakpoint;
+  bool get isTablet => screenWidth >= HardwareDetector.compactBreakpoint;
 
   /// Whether current screen is a compact phone screen.
-  bool get isPhone => screenWidth < AdoptiveScaler.compactBreakpoint;
+  bool get isPhone => screenWidth < HardwareDetector.compactBreakpoint;
 
   /// Whether device has an active physical hinge or fold crease.
   bool get hasFold =>
@@ -116,8 +115,8 @@ extension AdoptiveContext on BuildContext {
     final padding =
         AdoptiveScope.maybeOf(this, aspect: AdoptiveAspect.insets)?.padding ??
         MediaQuery.paddingOf(this);
-    final minH = minHorizontal ?? AdoptiveScaler.minHorizontalPadding;
-    final minV = minVertical ?? AdoptiveScaler.minVerticalPadding;
+    final minH = minHorizontal ?? 16.0;
+    final minV = minVertical ?? 0.0;
 
     return EdgeInsets.only(
       left: math.max(padding.left, minH),
